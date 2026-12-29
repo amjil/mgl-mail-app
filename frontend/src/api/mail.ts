@@ -43,8 +43,19 @@ export interface SyncResult {
   last_uid: number;
   highest_modseq: number;
   total_messages: number;
+  reconciled: boolean;
+  reconcile_from_uid?: number;
+  existing_uids?: number[];
   new_messages: MessageHeader[];
   flag_updates: FlagUpdate[];
+}
+
+export interface SearchMessagesResult {
+  folder_name: string;
+  uid_validity: number;
+  query: string;
+  total_matched: number;
+  messages: MessageHeader[];
 }
 
 export interface ListMessagesResult {
@@ -115,17 +126,48 @@ export async function fetchFoldersApi(accountId: string): Promise<FolderInfo[]> 
 export async function syncFolderApi(
   accountId: string,
   folder: string,
-  limit = 100,
+  opts: { limit?: number; minCachedUid?: number; forceInitial?: boolean } = {},
 ): Promise<SyncResult> {
   const res = await apiRequest<{ ok: boolean; sync: SyncResult }>(
     `/api/accounts/${encodeURIComponent(accountId)}/sync`,
     {
       method: 'POST',
-      body: { folder, limit },
+      body: {
+        folder,
+        limit: opts.limit ?? 100,
+        min_cached_uid: opts.minCachedUid || 0,
+        force_initial: Boolean(opts.forceInitial),
+      },
       timeoutMs: 35000,
     },
   );
   return res.sync;
+}
+
+export async function searchMessagesApi(
+  accountId: string,
+  params: {
+    folder: string;
+    q?: string;
+    unread?: boolean;
+    starred?: boolean;
+    limit?: number;
+  },
+): Promise<SearchMessagesResult> {
+  const res = await apiRequest<{ ok: boolean; data: SearchMessagesResult }>(
+    `/api/accounts/${encodeURIComponent(accountId)}/messages/search`,
+    {
+      query: {
+        folder: params.folder,
+        q: params.q || undefined,
+        unread: params.unread ? 'true' : undefined,
+        starred: params.starred ? 'true' : undefined,
+        limit: params.limit ?? 50,
+      },
+      timeoutMs: 35000,
+    },
+  );
+  return res.data;
 }
 
 export async function fetchMessagesPageApi(

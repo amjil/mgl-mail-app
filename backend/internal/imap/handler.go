@@ -41,18 +41,38 @@ func (h *Handler) Sync(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Folder string `json:"folder"`
-		Limit  int    `json:"limit"`
+		Folder       string `json:"folder"`
+		Limit        int    `json:"limit"`
+		MinCachedUID uint32 `json:"min_cached_uid"`
+		ForceInitial bool   `json:"force_initial"`
 	}
 	if r.Body != nil {
 		_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10)).Decode(&body)
 	}
-	res, err := h.svc.SyncFolder(r.Context(), u.ID, accID, body.Folder, body.Limit)
+	res, err := h.svc.SyncFolder(r.Context(), u.ID, accID, body.Folder, body.Limit, body.MinCachedUID, body.ForceInitial)
 	if err != nil {
 		handleErr(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "sync": res})
+}
+
+func (h *Handler) SearchMessages(w http.ResponseWriter, r *http.Request) {
+	u, accID, ok := parseUserAccount(w, r)
+	if !ok {
+		return
+	}
+	q := r.URL.Query()
+	unreadOnly := strings.EqualFold(q.Get("unread"), "true") || q.Get("unread") == "1"
+	starredOnly := strings.EqualFold(q.Get("starred"), "true") || q.Get("starred") == "1"
+	limit := int(parseUint32(q.Get("limit")))
+
+	res, err := h.svc.SearchMessages(r.Context(), u.ID, accID, q.Get("folder"), q.Get("q"), unreadOnly, starredOnly, limit)
+	if err != nil {
+		handleErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "data": res})
 }
 
 func (h *Handler) SyncStatus(w http.ResponseWriter, r *http.Request) {

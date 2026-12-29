@@ -1,4 +1,4 @@
-/* ---------- Compose Modal ---------- */
+/* ---------- Compose Modal (Full Vertical-LR Column Layout) ---------- */
 .compose-backdrop {
   position: fixed;
   inset: 0;
@@ -9,13 +9,14 @@
   padding: 0.85rem;
   background: var(--app-backdrop);
   backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
 }
 
 .compose-modal {
-  width: min(68rem, calc(100vw - 1.7rem));
+  width: min(74rem, calc(100vw - 1.7rem));
   height: min(50rem, calc(var(--app-vh, 100dvh) - var(--app-ime-kb, 0px) - 1.7rem));
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   border-radius: 1rem;
   border: 1px solid var(--app-line-strong);
   background: var(--app-bg-2);
@@ -23,21 +24,64 @@
   overflow: hidden;
 }
 
+/* Column 1: Vertical Action Rail */
 .compose-modal__bar {
   flex: 0 0 auto;
+  writing-mode: vertical-lr;
+  -webkit-writing-mode: vertical-lr;
+  text-orientation: mixed;
+  font-family: var(--app-font-mongol);
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: row;
   align-items: center;
-  gap: 0.45rem;
-  padding: 0.6rem 0.85rem;
-  border-bottom: 1px solid var(--app-line);
-  background: color-mix(in srgb, var(--app-bg) 68%, var(--app-bg-2));
+  gap: 0.5rem;
+  padding: 0.8rem 0.5rem;
+  border-right: 1px solid var(--app-line);
+  background: color-mix(in srgb, var(--app-bg) 72%, var(--app-bg-2));
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+}
+
+.compose-modal__bar::-webkit-scrollbar {
+  display: none;
 }
 
 .compose-modal__bar .btn {
+  padding: 0.65rem 0.42rem;
+  font-size: 14px;
+}
+
+.compose-modal__bar .btn.is-active {
+  background: var(--app-accent-soft);
+  border-color: var(--app-accent);
+  color: var(--app-accent);
+}
+
+.compose-glyph {
   writing-mode: horizontal-tb;
-  padding: 0.42rem 0.72rem;
-  font-size: 13px;
+  font-family: var(--app-font-ui);
+  font-size: 12.5px;
+  line-height: 1;
+}
+
+.compose-count {
+  writing-mode: horizontal-tb;
+  font-family: var(--app-font-ui);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 0.08rem 0.34rem;
+  border-radius: 999px;
+  background: var(--app-accent-soft);
+  color: var(--app-accent);
+}
+
+.compose-close-btn {
+  writing-mode: horizontal-tb;
+  width: 2.15rem;
+  height: 2.15rem;
+  padding: 0 !important;
+  font-family: var(--app-font-ui);
 }
 
 .compose-bar-spacer {
@@ -45,46 +89,54 @@
 }
 
 .compose-saved-hint {
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--app-muted);
+  white-space: nowrap;
 }
 
-/* Unknown delivery warning */
+/* Optional Column: Unknown delivery warning */
 .compose-unknown-banner {
   flex: 0 0 auto;
+  writing-mode: vertical-lr;
+  -webkit-writing-mode: vertical-lr;
+  text-orientation: mixed;
+  font-family: var(--app-font-mongol);
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 0.75rem;
-  padding: 0.65rem 0.9rem;
+  padding: 0.9rem 0.65rem;
   background: var(--app-danger-soft);
-  border-bottom: 1px solid color-mix(in srgb, var(--app-danger) 40%, transparent);
-  font-size: 13px;
+  border-right: 1px solid color-mix(in srgb, var(--app-danger) 40%, transparent);
+  font-size: 14px;
+  overflow-x: auto;
 }
 
 .compose-unknown-banner__text {
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  gap: 0.35rem;
   color: var(--app-danger);
+  line-height: 1.6;
 }
 
-.compose-unknown-banner .btn {
-  writing-mode: horizontal-tb;
-  padding: 0.4rem 0.75rem;
-  font-size: 12.5px;
-}
-
-/* Drafts bar */
+/* Optional Column: Local drafts rail */
 .compose-drafts-bar {
   flex: 0 0 auto;
+  writing-mode: vertical-lr;
+  -webkit-writing-mode: vertical-lr;
+  text-orientation: mixed;
+  font-family: var(--app-font-mongol);
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 0.45rem;
-  padding: 0.5rem 0.85rem;
-  border-bottom: 1px solid var(--app-line);
+  padding: 0.8rem 0.55rem;
+  border-right: 1px solid var(--app-line);
   background: color-mix(in srgb, var(--app-bg-3) 40%, transparent);
+  max-width: 14rem;
   overflow-x: auto;
+  overflow-y: hidden;
 }
 
 .draft-chip {
@@ -92,13 +144,15 @@
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  padding: 0.35rem 0.65rem;
-  border-radius: 0.6rem;
+  padding: 0.6rem 0.42rem;
+  border-radius: 0.65rem;
   border: 1px solid var(--app-line-strong);
   background: var(--app-bg-2);
   color: var(--app-text);
-  font-size: 12.5px;
+  font-family: var(--app-font-mongol);
+  font-size: 14px;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .draft-chip.is-active {
@@ -108,103 +162,175 @@
 }
 
 .draft-chip__to {
-  font-size: 11px;
+  font-family: var(--app-font-ui);
+  text-orientation: sideways;
+  font-size: 11.5px;
   color: var(--app-muted);
 }
 
-/* Recipient & Subject Rows */
+/* Column 2: Vertical Header Rail (From / To / CC / BCC / Attachments) */
 .compose-headers {
   flex: 0 0 auto;
+  writing-mode: vertical-lr;
+  -webkit-writing-mode: vertical-lr;
+  text-orientation: mixed;
+  font-family: var(--app-font-mongol);
   display: flex;
-  flex-direction: column;
-  border-bottom: 1px solid var(--app-line);
+  flex-direction: column; /* columns flow left -> right */
+  align-items: stretch;
+  border-right: 1px solid var(--app-line);
+  background: color-mix(in srgb, var(--app-bg) 42%, var(--app-bg-2));
+  max-width: 16rem;
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 
-.compose-row {
+.compose-col {
   display: flex;
+  flex-direction: row; /* top -> bottom inside one column */
   align-items: center;
-  gap: 0.55rem;
-  padding: 0.42rem 0.85rem;
-  border-bottom: 1px solid var(--app-line);
+  gap: 0.45rem;
+  padding: 0.7rem 0.45rem;
+  border-right: 1px solid var(--app-line);
+  box-sizing: border-box;
 }
 
-.compose-row:last-child {
-  border-bottom: 0;
+.compose-col:last-child {
+  border-right: 0;
 }
 
-.compose-row__lbl {
+.compose-col__lbl {
   flex: 0 0 auto;
-  min-width: 3.6rem;
-  font-size: 12.5px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--app-muted);
+  white-space: nowrap;
 }
 
 .compose-select {
-  flex: 1 1 auto;
+  writing-mode: vertical-lr;
+  font-family: var(--app-font-ui);
+  text-orientation: sideways;
   border: 1px solid var(--app-line);
   border-radius: 0.5rem;
   background: var(--app-bg);
   color: var(--app-text);
-  padding: 0.35rem 0.55rem;
-  font-size: 13px;
+  padding: 0.35rem 0.25rem;
+  font-size: 12.5px;
 }
 
 .recipient-chips {
   flex: 1 1 auto;
+  min-inline-size: 0;
   display: flex;
+  flex-direction: row;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.35rem;
-  min-width: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.recipient-chips::-webkit-scrollbar {
+  display: none;
 }
 
 .rcpt-chip {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
-  padding: 0.2rem 0.5rem;
+  gap: 0.25rem;
+  padding: 0.35rem 0.26rem;
   border-radius: 999px;
   background: var(--app-accent-soft);
   color: var(--app-accent);
-  font-size: 12.5px;
+  font-size: 12px;
+}
+
+.rcpt-chip__txt {
+  font-family: var(--app-font-ui);
+  text-orientation: sideways;
+  white-space: nowrap;
 }
 
 .rcpt-chip__x {
+  writing-mode: horizontal-tb;
   border: 0;
   background: transparent;
   color: inherit;
   cursor: pointer;
-  padding: 0 0.15rem;
+  padding: 0 0.12rem;
+  font-family: var(--app-font-ui);
   font-weight: 700;
+  line-height: 1;
 }
 
-.rcpt-input,
-.compose-subject-input {
-  flex: 1 1 8rem;
-  min-width: 6rem;
+.rcpt-input.mn-input {
+  flex: 1 1 7rem;
+  min-inline-size: 6rem;
+  block-size: 2rem;
   border: 0;
   outline: none;
   background: transparent;
   color: var(--app-text);
-  font-size: 14px;
-  padding: 0.25rem 0.2rem;
-}
-
-.compose-subject-input {
-  font-weight: 600;
+  font-size: 13.5px;
+  padding: 0.2rem 0.15rem;
 }
 
 .compose-cc-toggle {
-  writing-mode: horizontal-tb;
-  padding: 0.25rem 0.5rem !important;
-  font-size: 11.5px !important;
+  flex: 0 0 auto;
+  font-family: var(--app-font-ui);
+  text-orientation: sideways;
+  padding: 0.4rem 0.25rem;
+  font-size: 11px;
 }
 
-/* mongolian-editor Light-Blue / Dark Theme & Left-Rail Vertical Toolbar */
+/* Column 3: Vertical Subject Rail */
+.compose-subject-rail {
+  flex: 0 0 3.2rem;
+  width: 3.2rem;
+  height: 100%;
+  writing-mode: vertical-lr;
+  -webkit-writing-mode: vertical-lr;
+  text-orientation: mixed;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.75rem 0.35rem;
+  border-right: 1px solid var(--app-line);
+  background: color-mix(in srgb, var(--app-bg) 55%, var(--app-bg-2));
+  box-sizing: border-box;
+}
+
+.compose-subject-lbl {
+  font-family: var(--app-font-mongol);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--app-muted);
+  white-space: nowrap;
+}
+
+.compose-subject-input.mn-input {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  inline-size: 100%;
+  block-size: 2.3rem;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--app-text);
+  font-family: var(--app-font-mongol);
+  font-size: calc(18px * var(--app-font-scale, 1));
+  font-weight: 600;
+  padding: 0.25rem 0.15rem;
+}
+
+/* Column 4: mongolian-editor Dark/Light Theme & Left-Rail Vertical Toolbar */
 .compose-body {
   flex: 1 1 auto;
+  min-width: 18rem;
   min-height: 0;
+  height: 100%;
   display: flex;
 }
 
@@ -243,12 +369,13 @@
 }
 
 .composer-editor-host .mgl-editor-scope .toolbar {
-  flex: 0 0 2.5rem;
-  width: 2.5rem;
+  flex: 0 0 2.35rem;
+  width: 2.35rem;
   height: 100%;
   flex-direction: column;
   align-items: center;
-  padding: 0.45rem 0.1rem;
+  gap: 3px;
+  padding: 0.4rem 0.12rem;
   border-bottom: 0;
   border-right: 1px solid var(--app-line);
   background: color-mix(in srgb, var(--app-bg) 70%, var(--app-bg-2));
@@ -258,11 +385,12 @@
 
 .composer-editor-host .mgl-editor-scope .toolbar-group {
   flex-direction: column;
+  gap: 2px;
   width: 100%;
 }
 
 .composer-editor-host .mgl-editor-scope .toolbar-sep {
-  width: 1.4rem;
+  width: 1.35rem;
   height: 1px;
   background: var(--app-line-strong);
   margin: 0.2rem 0;
@@ -272,18 +400,42 @@
   writing-mode: vertical-lr;
   width: 100%;
   min-height: auto;
-  padding: 0.45rem 0.08rem;
+  padding: 0.36rem 0.08rem;
   background: transparent;
   border-color: transparent;
   color: var(--app-muted);
-  font-size: 12px;
+  font-size: 11.5px;
 }
 
-.composer-editor-host .mgl-editor-scope .toolbar button:hover,
+/* Higher specificity overrides dynamically injected mongolian-editor :disabled white background */
+.composer-editor-host .mgl-editor-scope .toolbar button:disabled {
+  background: transparent;
+  border-color: transparent;
+  color: var(--app-muted);
+  opacity: 0.35;
+  cursor: default;
+}
+
+.composer-editor-host .mgl-editor-scope .toolbar button:hover:not(:disabled),
 .composer-editor-host .mgl-editor-scope .toolbar button.active {
   background: var(--app-accent-soft);
   border-color: var(--app-accent);
   color: var(--app-accent);
+}
+
+.composer-editor-host .mgl-editor-scope .image-size-controls {
+  flex-direction: column;
+  color: var(--app-muted);
+  font-size: 11px;
+}
+
+.composer-editor-host .mgl-editor-scope .image-size-controls input[type="number"] {
+  width: 2rem;
+  padding: 2px;
+  font-size: 11px;
+  background: var(--app-bg);
+  color: var(--app-text);
+  border-color: var(--app-line-strong);
 }
 
 .composer-editor-host .mgl-editor-scope .editor-content {
@@ -291,6 +443,34 @@
   color: var(--app-text);
   background: transparent;
   text-underline-position: under right;
+}
+
+.composer-editor-host .mgl-editor-scope .block-children {
+  border-top-color: var(--app-line);
+}
+
+.composer-editor-host .mgl-editor-scope .editor-content hr {
+  background: var(--app-line-strong);
+}
+
+.composer-editor-host .mgl-editor-scope .editor-content [data-block-type="list-item"] > .block-content > .list-marker {
+  background: var(--app-muted);
+}
+
+.composer-editor-host .mgl-editor-scope .editor-content [data-block-type="ordered-list-item"] > .block-content > .list-marker,
+.composer-editor-host .mgl-editor-scope .editor-content .toggle-arrow {
+  color: var(--app-muted);
+}
+
+.composer-editor-host .mgl-editor-scope .editor-content [data-block-type="bookmark"] > .block-content {
+  background: var(--app-bg);
+  border-color: var(--app-line-strong);
+  color: var(--app-text);
+}
+
+.composer-editor-host .mgl-editor-scope .editor-content [data-block-type="bookmark"] .bm-desc,
+.composer-editor-host .mgl-editor-scope .editor-content [data-block-type="bookmark"] .bm-url {
+  color: var(--app-muted);
 }
 
 .composer-editor-host .mgl-editor-scope .editor-content blockquote {
@@ -358,16 +538,6 @@
   font-size: 14px;
 }
 
-.compose-attachments {
-  flex: 0 0 auto;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  padding: 0.55rem 0.85rem;
-  border-top: 1px solid var(--app-line);
-  background: color-mix(in srgb, var(--app-bg) 60%, var(--app-bg-2));
-}
-
 /* ---------- PWA Banner ---------- */
 .pwa-banner {
   position: fixed;
@@ -424,6 +594,12 @@
     height: calc(var(--app-vh, 100dvh) - var(--app-ime-kb, 0px));
     border-radius: 0;
     border: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .compose-headers {
+    max-width: 12rem;
   }
 
   .pwa-banner {

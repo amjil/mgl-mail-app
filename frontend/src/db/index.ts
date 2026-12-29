@@ -205,3 +205,29 @@ export async function clearFolderCache(accountId: string, folderName: string): P
     },
   );
 }
+
+/** Delete all local cached data and drafts belonging to a removed mailbox account. */
+export async function clearAccountCache(accountId: string): Promise<void> {
+  if (!activeDB || !accountId) return;
+  await activeDB.transaction(
+    'rw',
+    [
+      activeDB.accounts,
+      activeDB.folders,
+      activeDB.messages,
+      activeDB.message_bodies,
+      activeDB.attachments,
+      activeDB.drafts,
+      activeDB.sync_states,
+    ],
+    async () => {
+      await activeDB!.accounts.delete(accountId);
+      await activeDB!.folders.where('accountId').equals(accountId).delete();
+      await activeDB!.messages.where('accountId').equals(accountId).delete();
+      await activeDB!.message_bodies.where('accountId').equals(accountId).delete();
+      await activeDB!.attachments.where('accountId').equals(accountId).delete();
+      await activeDB!.drafts.where('accountId').equals(accountId).delete();
+      await activeDB!.sync_states.where('accountId').equals(accountId).delete();
+    },
+  );
+}

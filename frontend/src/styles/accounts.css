@@ -1,1 +1,269 @@
-/* Phase 2 account page styles land here. This stub keeps the Phase 3 import valid. */
+/* ---------- Account Cards (vertical-lr left -> right flow) ---------- */
+.account-list {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.9rem;
+  height: 100%;
+  width: max-content;
+}
+
+.account-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.65rem;
+  block-size: auto;
+  min-block-size: 13.5rem;
+  max-block-size: 20rem;
+  inline-size: 100%;
+  padding: 1.15rem 0.95rem;
+  border-radius: 0.95rem;
+  border: 1px solid var(--app-line);
+  border-block-start: 3px solid color-mix(in srgb, var(--app-accent) 60%, var(--app-line));
+  background: var(--app-bg-2);
+  box-shadow: 0 4px 16px rgba(20, 50, 86, 0.06);
+  box-sizing: border-box;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.account-card.is-active {
+  border-color: color-mix(in srgb, var(--app-accent) 55%, var(--app-line-strong));
+  border-block-start-color: var(--app-accent);
+}
+
+.account-card.is-error {
+  border-block-start-color: var(--app-danger);
+}
+
+.account-card.is-disabled {
+  opacity: 0.72;
+}
+
+.account-card__top {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.account-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 13px;
+  color: var(--app-muted);
+}
+
+.account-status__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: #94a3b8;
+  flex-shrink: 0;
+}
+
+.account-status[data-status="active"] .account-status__dot {
+  background: #16a34a;
+}
+
+.account-status[data-status="auth_error"] .account-status__dot {
+  background: var(--app-danger);
+}
+
+.account-provider-pill {
+  padding: 0.25rem 0.45rem;
+  border-radius: 999px;
+  background: var(--app-accent-soft);
+  color: var(--app-accent);
+  font-family: var(--app-font-ui);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  text-orientation: sideways;
+}
+
+.account-card__name {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.account-card__email,
+.account-card__meta {
+  margin: 0;
+  font-family: var(--app-font-ui);
+  text-orientation: sideways;
+  color: var(--app-muted);
+  white-space: nowrap;
+}
+
+.account-card__email {
+  font-size: 14px;
+  color: var(--app-text);
+}
+
+.account-card__meta {
+  font-size: 12px;
+}
+
+.account-card__err {
+  margin: 0;
+  font-family: var(--app-font-ui);
+  font-size: 12px;
+  text-orientation: sideways;
+  color: var(--app-danger);
+  max-inline-size: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.account-card__actions {
+  margin-block-start: auto;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+/* ---------- Account Form Modal ---------- */
+.mail-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  bottom: calc(var(--app-ime-kb, 0px) + var(--app-ime-cand, 0px));
+  z-index: 48;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: var(--app-backdrop);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.account-modal {
+  writing-mode: vertical-lr;
+  -webkit-writing-mode: vertical-lr;
+  text-orientation: mixed;
+  font-family: var(--app-font-mongol);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1rem;
+  inline-size: min(82vh, 34rem);
+  max-inline-size: calc(var(--app-vh, 100dvh) - var(--app-ime-kb, 0px) - 2rem);
+  max-block-size: min(92vw, 48rem);
+  padding: 1.35rem 1.15rem;
+  border: 1px solid var(--app-line-strong);
+  border-radius: 1rem;
+  background: var(--app-surface-elevated);
+  box-shadow: var(--app-shadow);
+  box-sizing: border-box;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.account-modal__head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  inline-size: 100%;
+  gap: 0.75rem;
+  padding-block-end: 0.65rem;
+  border-block-end: 1px solid var(--app-line);
+}
+
+.account-modal__title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.account-modal__close {
+  writing-mode: horizontal-tb;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  font-family: var(--app-font-ui);
+}
+
+.account-modal__actions {
+  display: flex;
+  flex-direction: row;
+  gap: 0.5rem;
+}
+
+.btn--danger-solid {
+  background: var(--app-danger);
+  border-color: var(--app-danger);
+  color: #fff;
+}
+
+.account-field__hint {
+  font-size: 12px;
+  color: var(--app-muted);
+}
+
+.account-preset-chips {
+  flex-wrap: wrap;
+}
+
+.account-input--short.mn-input {
+  inline-size: 6rem;
+}
+
+.account-input.mn-input:focus {
+  outline: none;
+  border-color: var(--app-accent);
+  box-shadow: 0 0 0 3px var(--app-accent-soft);
+}
+
+.account-check {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 14px;
+  color: var(--app-text);
+  cursor: pointer;
+}
+
+.account-check input[type="checkbox"] {
+  writing-mode: horizontal-tb;
+  accent-color: var(--app-accent);
+}
+
+/* ---------- Probe Result Diagnostics ---------- */
+.probe-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.6rem 0.55rem;
+  border-radius: 0.65rem;
+  border: 1px solid var(--app-line);
+  background: color-mix(in srgb, var(--app-bg-3) 45%, transparent);
+  font-family: var(--app-font-ui);
+  font-size: 12px;
+  text-orientation: sideways;
+}
+
+.probe-box--inline {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.probe-line.is-ok {
+  color: #16a34a;
+  font-weight: 600;
+}
+
+.probe-line.is-err {
+  color: var(--app-danger);
+  font-weight: 600;
+}
+
+.probe-ms {
+  color: var(--app-muted);
+}

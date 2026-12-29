@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -66,18 +67,18 @@ func (m *OAuthManager) specFor(provider string) (oauthProviderSpec, error) {
 			ClientSecret: m.cfg.GmailClientSecret,
 		}, nil
 	case "outlook":
-		if m.cfg.OutlookClientID == "" || m.cfg.OutlookClientSecret == "" || m.cfg.CallbackURL == "" {
+		// 与桌面端 Dart 一致：公开客户端 + PKCE，只要求 client_id。
+		if m.cfg.OutlookClientID == "" || m.cfg.CallbackURL == "" {
 			return oauthProviderSpec{}, ErrOAuthNotConfigured
 		}
 		tenant := m.cfg.OutlookTenant
 		if tenant == "" {
-			tenant = "common"
+			tenant = "consumers"
 		}
 		return oauthProviderSpec{
 			AuthorizeURL: fmt.Sprintf("https://login.microsoftonline.com/%s/oauth2/v2.0/authorize", tenant),
 			TokenURL:     fmt.Sprintf("https://login.microsoftonline.com/%s/oauth2/v2.0/token", tenant),
-			UserInfoURL:  "https://graph.microsoft.com/oidc/userinfo",
-			Scopes:       "openid email profile offline_access https://outlook.office.com/IMAP.AccessAsUser.All https://outlook.office.com/SMTP.Send",
+			Scopes:       "openid email offline_access https://outlook.office.com/IMAP.AccessAsUser.All https://outlook.office.com/SMTP.Send",
 			ClientID:     m.cfg.OutlookClientID,
 			ClientSecret: m.cfg.OutlookClientSecret,
 		}, nil
@@ -119,6 +120,9 @@ func (m *OAuthManager) BuildAuthorizeURL(provider, state, verifier string) (stri
 		q.Set("access_type", "offline")
 		q.Set("prompt", "consent")
 	}
+	if strings.EqualFold(strings.TrimSpace(provider), "outlook") {
+		q.Set("prompt", "select_account")
+	}
 	u.RawQuery = q.Encode()
 	return u.String(), nil
 }
@@ -126,6 +130,7 @@ func (m *OAuthManager) BuildAuthorizeURL(provider, state, verifier string) (stri
 type oauthTokenResponse struct {
 	AccessToken  string `json:"access_token"`
 	RefreshToken string `json:"refresh_token"`
+	IDToken      string `json:"id_token"`
 	TokenType    string `json:"token_type"`
 	ExpiresIn    int    `json:"expires_in"`
 }
@@ -141,16 +146,29 @@ func (m *OAuthManager) ExchangeCode(ctx context.Context, provider, code, verifie
 	form.Set("code", code)
 	form.Set("redirect_uri", m.cfg.CallbackURL)
 	form.Set("client_id", spec.ClientID)
-	form.Set("client_secret", spec.ClientSecret)
+	if spec.ClientSecret != "" {
+		form.Set("client_secret", spec.ClientSecret)
+	}
 	form.Set("code_verifier", verifier)
+	if strings.EqualFold(strings.TrimSpace(provider), "outlook") {
+		form.Set("scope", spec.Scopes)
+	}
 
 	tok, err := m.postToken(ctx, spec.TokenURL, form)
 	if err != nil {
 		return crypto.Credentials{}, "", err
 	}
-	email, err := m.fetchUserEmail(ctx, spec.UserInfoURL, tok.AccessToken)
-	if err != nil {
-		return crypto.Credentials{}, "", err
+
+	// 与桌面端 Dart 一致：从 OIDC id_token 提取邮箱，不拿 Outlook access_token 去调 Graph UserInfo
+	email := emailFromIDToken(tok.IDToken)
+	if email == "" && spec.UserInfoURL != "" && !strings.EqualFold(strings.TrimSpace(provider), "outlook") {
+		email, err = m.fetchUserEmail(ctx, spec.UserInfoURL, tok.AccessToken)
+		if err != nil {
+			return crypto.Credentials{}, "", err
+		}
+	}
+	if email == "" {
+		return crypto.Credentials{}, "", errors.New("oauth response missing user email")
 	}
 
 	expiry := time.Now().Add(time.Duration(max(tok.ExpiresIn, 300)) * time.Second)
@@ -175,7 +193,12 @@ func (m *OAuthManager) RefreshAccessToken(ctx context.Context, provider, refresh
 	form.Set("grant_type", "refresh_token")
 	form.Set("refresh_token", refreshToken)
 	form.Set("client_id", spec.ClientID)
-	form.Set("client_secret", spec.ClientSecret)
+	if spec.ClientSecret != "" {
+		form.Set("client_secret", spec.ClientSecret)
+	}
+	if strings.EqualFold(strings.TrimSpace(provider), "outlook") {
+		form.Set("scope", spec.Scopes)
+	}
 
 	tok, err := m.postToken(ctx, spec.TokenURL, form)
 	if err != nil {
@@ -209,7 +232,8 @@ func (m *OAuthManager) postToken(ctx context.Context, tokenURL string, form url.
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("oauth token endpoint http %d", resp.StatusCode)
+		errBody, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+		return nil, fmt.Errorf("oauth token endpoint http %d: %s", resp.StatusCode, strings.TrimSpace(string(errBody)))
 	}
 	var out oauthTokenResponse
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
@@ -219,6 +243,32 @@ func (m *OAuthManager) postToken(ctx context.Context, tokenURL string, form url.
 		return nil, errors.New("oauth response missing access_token")
 	}
 	return &out, nil
+}
+
+func emailFromIDToken(rawJWT string) string {
+	parts := strings.Split(strings.TrimSpace(rawJWT), ".")
+	if len(parts) < 2 {
+		return ""
+	}
+	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		return ""
+	}
+	var claims struct {
+		Email             string `json:"email"`
+		PreferredUsername string `json:"preferred_username"`
+		UPN               string `json:"upn"`
+	}
+	if err := json.Unmarshal(payload, &claims); err != nil {
+		return ""
+	}
+	for _, candidate := range []string{claims.Email, claims.PreferredUsername, claims.UPN} {
+		s := strings.TrimSpace(candidate)
+		if strings.Contains(s, "@") {
+			return s
+		}
+	}
+	return ""
 }
 
 func (m *OAuthManager) fetchUserEmail(ctx context.Context, userInfoURL, accessToken string) (string, error) {

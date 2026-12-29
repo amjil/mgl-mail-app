@@ -8,6 +8,7 @@ import {
   fetchMessagesPageApi,
   formatAddress,
   formatAddressDisplay,
+  searchMessagesApi,
   syncFolderApi,
   type AttachmentMeta,
   type BatchActionType,
@@ -28,6 +29,11 @@ import {
 import { t } from '@/i18n';
 import { matchesQuery } from '@/utils/search';
 import { useUiStore } from './ui';
+
+export type MailFilterMode = 'all' | 'unread' | 'starred';
+
+const AUTO_SYNC_INTERVAL_MS = 90_000;
+const VISIBILITY_SYNC_MIN_GAP_MS = 30_000;
 
 export function buildMessageKey(
   accountId: string,
@@ -76,6 +82,12 @@ export const useMailStore = defineStore('mail', () => {
   const messages = ref<CachedMessage[]>([]);
   const bodySnippetMap = ref<Record<string, string>>({});
   const searchQuery = ref('');
+  const filterMode = ref<MailFilterMode>('all');
+
+  const serverSearchActive = ref(false);
+  const serverSearchLoading = ref(false);
+  const serverSearchTotal = ref(0);
+  const serverSearchResults = ref<CachedMessage[]>([]);
 
   const selectedMessageKey = ref('');
   const activeBody = ref<CachedMessageBody | null>(null);
@@ -92,24 +104,46 @@ export const useMailStore = defineStore('mail', () => {
   let wsBound = false;
   let folderLoadSeq = 0;
   let bodyLoadSeq = 0;
+  let autoSyncTimer = 0;
+  let lastSyncedAt = 0;
+  let visibilityBound = false;
 
   const activeFolder = computed(
     () => folders.value.find((f) => f.raw_name === activeFolderName.value) ?? null,
   );
 
   const selectedMessage = computed(
-    () => messages.value.find((m) => m.id === selectedMessageKey.value) ?? null,
+    () =>
+      messages.value.find((m) => m.id === selectedMessageKey.value) ??
+      serverSearchResults.value.find((m) => m.id === selectedMessageKey.value) ??
+      null,
   );
 
+  function passesFilter(m: CachedMessage): boolean {
+    if (filterMode.value === 'unread') return isMessageUnread(m.flags);
+    if (filterMode.value === 'starred') return isMessageStarred(m.flags);
+    return true;
+  }
+
   const filteredMessages = computed(() => {
+    if (serverSearchActive.value) {
+      return serverSearchResults.value.filter(passesFilter);
+    }
+    const base = messages.value.filter(passesFilter);
     const q = searchQuery.value.trim();
-    if (!q) return messages.value;
-    return messages.value.filter((m) =>
+    if (!q) return base;
+    return base.filter((m) =>
       matchesQuery(
         [m.subject, m.from, m.fromEmail, m.to.join(' '), m.snippet, bodySnippetMap.value[m.id]],
         q,
       ),
     );
+  });
+
+  const allFilteredSelected = computed(() => {
+    if (!filteredMessages.value.length) return false;
+    const set = new Set(selectedUids.value);
+    return filteredMessages.value.every((m) => set.has(m.uid));
   });
 
   function bindWSEvents(): void {
@@ -123,9 +157,41 @@ export const useMailStore = defineStore('mail', () => {
       } else if (env.type === 'mail.sync.completed' || env.type === 'mail.sync.failed') {
         if (folder === activeFolderName.value) syncing.value = false;
       } else if (env.type === 'mail.message.new' && folder === activeFolderName.value) {
-        if (!syncing.value) void syncActiveFolder();
+        if (!syncing.value) void syncActiveFolder({ silent: true });
       }
     });
+  }
+
+  function onVisibilityChange(): void {
+    if (document.visibilityState !== 'visible') return;
+    if (!navigator.onLine || !activeAccountId.value || syncing.value) return;
+    if (Date.now() - lastSyncedAt >= VISIBILITY_SYNC_MIN_GAP_MS) {
+      void syncActiveFolder({ silent: true });
+    }
+  }
+
+  function startAutoSync(): void {
+    stopAutoSync();
+    autoSyncTimer = window.setInterval(() => {
+      if (document.visibilityState !== 'visible' || !navigator.onLine) return;
+      if (!activeAccountId.value || syncing.value) return;
+      void syncActiveFolder({ silent: true });
+    }, AUTO_SYNC_INTERVAL_MS);
+    if (!visibilityBound) {
+      visibilityBound = true;
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+  }
+
+  function stopAutoSync(): void {
+    if (autoSyncTimer) {
+      window.clearInterval(autoSyncTimer);
+      autoSyncTimer = 0;
+    }
+    if (visibilityBound) {
+      visibilityBound = false;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    }
   }
 
   async function readCachedFolders(accountId: string): Promise<FolderInfo[]> {
@@ -175,7 +241,6 @@ export const useMailStore = defineStore('mail', () => {
         .between([accountId, folderName, 0], [accountId, folderName, Number.MAX_SAFE_INTEGER])
         .reverse()
         .toArray();
-      // Load cached body text so local search can hit message content.
       const bodies = await db.message_bodies.where('accountId').equals(accountId).toArray();
       const map: Record<string, string> = {};
       for (const b of bodies) {
@@ -203,9 +268,10 @@ export const useMailStore = defineStore('mail', () => {
       activeInlineAttachments.value = [];
       selectedUids.value = [];
       searchQuery.value = '';
+      filterMode.value = 'all';
+      clearServerSearch();
     }
 
-    // 1. Render Dexie-cached folders first.
     const cachedFolders = await readCachedFolders(accountId);
     if (cachedFolders.length) folders.value = cachedFolders;
 
@@ -246,21 +312,24 @@ export const useMailStore = defineStore('mail', () => {
     activeAttachments.value = [];
     activeInlineAttachments.value = [];
     selectedUids.value = [];
+    clearServerSearch();
     hasMore.value = true;
 
-    // 1. Show the local cached list immediately.
     const cached = await readCachedMessages(accId, folderName);
     if (seq !== folderLoadSeq) return;
     messages.value = cached;
     activeUIDValidity.value = cached[0]?.uidValidity || activeFolder.value?.uid_validity || 0;
 
-    // 2. Incremental sync when online.
     if (navigator.onLine) {
-      await syncActiveFolder(seq);
+      await syncActiveFolder({ expectedSeq: seq, silent: false });
     }
   }
 
-  async function syncActiveFolder(expectedSeq = folderLoadSeq): Promise<void> {
+  async function syncActiveFolder(
+    opts: { expectedSeq?: number; silent?: boolean } = {},
+  ): Promise<void> {
+    const expectedSeq = opts.expectedSeq ?? folderLoadSeq;
+    const silent = Boolean(opts.silent);
     const accId = activeAccountId.value;
     const folder = activeFolderName.value;
     if (!accId || !folder || syncing.value) return;
@@ -268,15 +337,40 @@ export const useMailStore = defineStore('mail', () => {
     syncing.value = true;
     const ui = useUiStore();
     try {
-      const res = await syncFolderApi(accId, folder, 100);
+      const minCachedUid = messages.value.reduce((min, m) => (min === 0 || m.uid < min ? m.uid : min), 0);
+      const forceInitial = messages.value.length === 0;
+
+      const res = await syncFolderApi(accId, folder, {
+        limit: 100,
+        minCachedUid: forceInitial ? 0 : minCachedUid,
+        forceInitial,
+      });
       if (expectedSeq !== folderLoadSeq || activeAccountId.value !== accId || activeFolderName.value !== folder) {
         return;
       }
 
+      lastSyncedAt = Date.now();
       const db = getMailDB();
       if (res.uid_validity_changed) {
         await clearFolderCache(accId, folder);
-        ui.pushToast(t('uidValidityReset'));
+        if (!silent) ui.pushToast(t('uidValidityReset'));
+      } else if (res.reconciled && res.reconcile_from_uid) {
+        // 清理在其他客户端已删除或移走的邮件
+        const alive = new Set<number>(res.existing_uids || []);
+        for (const nm of res.new_messages) alive.add(nm.uid);
+        const staleKeys = messages.value
+          .filter((m) => m.uid >= res.reconcile_from_uid! && !alive.has(m.uid))
+          .map((m) => m.id);
+        if (staleKeys.length) {
+          await db.transaction('rw', [db.messages, db.message_bodies, db.attachments], async () => {
+            await db.messages.bulkDelete(staleKeys);
+            await db.message_bodies.bulkDelete(staleKeys);
+            await db.attachments.where('messageKey').anyOf(staleKeys).delete();
+          });
+          if (selectedMessage.value && staleKeys.includes(selectedMessage.value.id)) {
+            closeMessage();
+          }
+        }
       }
 
       activeUIDValidity.value = res.uid_validity;
@@ -311,12 +405,50 @@ export const useMailStore = defineStore('mail', () => {
         curFolder.unread = messages.value.filter((m) => isMessageUnread(m.flags)).length;
       }
     } catch (err) {
-      if (navigator.onLine) {
+      if (!silent && navigator.onLine) {
         ui.pushToast(err instanceof Error ? err.message : 'Sync failed', 'error');
       }
     } finally {
       syncing.value = false;
     }
+  }
+
+  async function runServerSearch(): Promise<void> {
+    const accId = activeAccountId.value;
+    const folder = activeFolderName.value;
+    const q = searchQuery.value.trim();
+    const unread = filterMode.value === 'unread';
+    const starred = filterMode.value === 'starred';
+    if (!accId || !folder || (!q && !unread && !starred)) {
+      clearServerSearch();
+      return;
+    }
+
+    serverSearchLoading.value = true;
+    try {
+      const res = await searchMessagesApi(accId, {
+        folder,
+        q,
+        unread,
+        starred,
+        limit: 50,
+      });
+      const now = Date.now();
+      serverSearchResults.value = res.messages.map((h) => headerToCached(accId, h, now));
+      serverSearchTotal.value = res.total_matched;
+      serverSearchActive.value = true;
+      selectedUids.value = [];
+    } catch (err) {
+      useUiStore().pushToast(err instanceof Error ? err.message : 'Search failed', 'error');
+    } finally {
+      serverSearchLoading.value = false;
+    }
+  }
+
+  function clearServerSearch(): void {
+    serverSearchActive.value = false;
+    serverSearchTotal.value = 0;
+    serverSearchResults.value = [];
   }
 
   async function loadOlderMessages(): Promise<void> {
@@ -365,7 +497,6 @@ export const useMailStore = defineStore('mail', () => {
     const db = getMailDB();
     const now = Date.now();
 
-    // 1. Prefer Dexie body and attachment metadata so offline reading works.
     const cachedBody = await db.message_bodies.get(msg.id);
     const cachedAtts = await db.attachments.where('messageKey').equals(msg.id).toArray();
     if (seq !== bodyLoadSeq) return;
@@ -381,7 +512,6 @@ export const useMailStore = defineStore('mail', () => {
       return;
     }
 
-    // 2. No local body -> fetch from IMAP on demand.
     loadingBody.value = true;
     try {
       const res = await fetchMessageBodyApi(msg.accountId, msg.uid, msg.folderName, msg.uidValidity);
@@ -431,8 +561,10 @@ export const useMailStore = defineStore('mail', () => {
       if (res.text_body) {
         bodySnippetMap.value = { ...bodySnippetMap.value, [msg.id]: res.text_body.slice(0, 6000) };
       }
-      const inList = messages.value.find((m) => m.id === msg.id);
-      if (inList && res.snippet) inList.snippet = res.snippet;
+      for (const list of [messages.value, serverSearchResults.value]) {
+        const hit = list.find((m) => m.id === msg.id);
+        if (hit && res.snippet) hit.snippet = res.snippet;
+      }
 
       void enforceCacheLimits();
 
@@ -457,7 +589,6 @@ export const useMailStore = defineStore('mail', () => {
     activeInlineAttachments.value = [];
   }
 
-  /** Fetch an attachment or inline cid image; cache blobs up to 5MB in Dexie. */
   async function getAttachmentBlob(
     msg: CachedMessage,
     att: AttachmentMeta,
@@ -506,7 +637,11 @@ export const useMailStore = defineStore('mail', () => {
   ): Promise<boolean> {
     const accId = activeAccountId.value;
     const folder = activeFolderName.value;
-    const uv = activeUIDValidity.value || messages.value.find((m) => uids.includes(m.uid))?.uidValidity || 0;
+    const uv =
+      activeUIDValidity.value ||
+      messages.value.find((m) => uids.includes(m.uid))?.uidValidity ||
+      serverSearchResults.value.find((m) => uids.includes(m.uid))?.uidValidity ||
+      0;
     if (!accId || !folder || !uids.length) return false;
 
     try {
@@ -522,31 +657,41 @@ export const useMailStore = defineStore('mail', () => {
       const uidSet = new Set(uids);
 
       if (action === 'move' || action === 'trash' || action === 'expunge') {
-        const dropKeys = messages.value.filter((m) => uidSet.has(m.uid)).map((m) => m.id);
-        await db.transaction('rw', [db.messages, db.message_bodies, db.attachments], async () => {
-          await db.messages.bulkDelete(dropKeys);
-          await db.message_bodies.bulkDelete(dropKeys);
-          await db.attachments.where('messageKey').anyOf(dropKeys).delete();
-        });
+        const dropKeys = [
+          ...messages.value.filter((m) => uidSet.has(m.uid)).map((m) => m.id),
+          ...serverSearchResults.value.filter((m) => uidSet.has(m.uid)).map((m) => m.id),
+        ];
+        if (dropKeys.length) {
+          await db.transaction('rw', [db.messages, db.message_bodies, db.attachments], async () => {
+            await db.messages.bulkDelete(dropKeys);
+            await db.message_bodies.bulkDelete(dropKeys);
+            await db.attachments.where('messageKey').anyOf(dropKeys).delete();
+          });
+        }
         messages.value = messages.value.filter((m) => !uidSet.has(m.uid));
+        serverSearchResults.value = serverSearchResults.value.filter((m) => !uidSet.has(m.uid));
         if (selectedMessage.value && uidSet.has(selectedMessage.value.uid)) {
           closeMessage();
         }
       } else {
-        for (const m of messages.value) {
-          if (!uidSet.has(m.uid)) continue;
-          const next = new Set(m.flags);
-          if (action === 'read') next.add('\\Seen');
-          if (action === 'unread') {
-            for (const f of next) if (f.toLowerCase() === '\\seen') next.delete(f);
+        const applyFlags = (list: CachedMessage[]) => {
+          for (const m of list) {
+            if (!uidSet.has(m.uid)) continue;
+            const next = new Set(m.flags);
+            if (action === 'read') next.add('\\Seen');
+            if (action === 'unread') {
+              for (const f of next) if (f.toLowerCase() === '\\seen') next.delete(f);
+            }
+            if (action === 'star') next.add('\\Flagged');
+            if (action === 'unstar') {
+              for (const f of next) if (f.toLowerCase() === '\\flagged') next.delete(f);
+            }
+            m.flags = [...next];
+            void db.messages.update(m.id, { flags: m.flags });
           }
-          if (action === 'star') next.add('\\Flagged');
-          if (action === 'unstar') {
-            for (const f of next) if (f.toLowerCase() === '\\flagged') next.delete(f);
-          }
-          m.flags = [...next];
-          await db.messages.update(m.id, { flags: m.flags });
-        }
+        };
+        applyFlags(messages.value);
+        applyFlags(serverSearchResults.value);
       }
 
       selectedUids.value = selectedUids.value.filter((u) => !uidSet.has(u));
@@ -573,11 +718,20 @@ export const useMailStore = defineStore('mail', () => {
     }
   }
 
+  function toggleSelectAllFiltered(): void {
+    if (allFilteredSelected.value) {
+      selectedUids.value = [];
+    } else {
+      selectedUids.value = filteredMessages.value.map((m) => m.uid);
+    }
+  }
+
   function clearSelectedUids(): void {
     selectedUids.value = [];
   }
 
   function reset(): void {
+    stopAutoSync();
     activeAccountId.value = '';
     folders.value = [];
     activeFolderName.value = 'INBOX';
@@ -585,6 +739,8 @@ export const useMailStore = defineStore('mail', () => {
     messages.value = [];
     bodySnippetMap.value = {};
     searchQuery.value = '';
+    filterMode.value = 'all';
+    clearServerSearch();
     selectedUids.value = [];
     closeMessage();
   }
@@ -597,12 +753,17 @@ export const useMailStore = defineStore('mail', () => {
     messages,
     filteredMessages,
     searchQuery,
+    filterMode,
+    serverSearchActive,
+    serverSearchLoading,
+    serverSearchTotal,
     selectedMessageKey,
     selectedMessage,
     activeBody,
     activeAttachments,
     activeInlineAttachments,
     selectedUids,
+    allFilteredSelected,
     syncing,
     loadingFolders,
     loadingBody,
@@ -611,12 +772,17 @@ export const useMailStore = defineStore('mail', () => {
     openAccount,
     selectFolder,
     syncActiveFolder,
+    startAutoSync,
+    stopAutoSync,
+    runServerSearch,
+    clearServerSearch,
     loadOlderMessages,
     openMessage,
     closeMessage,
     getAttachmentBlob,
     runBatchAction,
     toggleUidSelected,
+    toggleSelectAllFiltered,
     clearSelectedUids,
     reset,
   };

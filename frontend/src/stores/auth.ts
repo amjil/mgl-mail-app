@@ -5,6 +5,7 @@ import { getStoredToken, onUnauthorized, setStoredToken } from '@/api/client';
 import { connectWS, disconnectWS } from '@/api/ws';
 import { closeUserMailDB, openUserMailDB } from '@/db';
 import { t } from '@/i18n';
+import { useAccountsStore } from './accounts';
 import { useComposeStore } from './compose';
 import { useMailStore } from './mail';
 import { useUiStore } from './ui';
@@ -56,6 +57,11 @@ export const useAuthStore = defineStore('auth', () => {
     }
     try {
       useComposeStore().reset();
+    } catch {
+      /* pinia may not be ready during early boot */
+    }
+    try {
+      useAccountsStore().reset();
     } catch {
       /* pinia may not be ready during early boot */
     }

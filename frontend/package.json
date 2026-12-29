@@ -7,7 +7,8 @@
     "dev": "vite",
     "typecheck": "vue-tsc --noEmit",
     "build": "vue-tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "deploy": "npm run build && rsync -az --delete --exclude='/.well-known/' dist/ root@100.64.0.1:/var/www/mail/"
   },
   "dependencies": {
     "dexie": "^4.0.11",

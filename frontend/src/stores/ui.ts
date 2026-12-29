@@ -18,6 +18,7 @@ const darkMq = window.matchMedia('(prefers-color-scheme: dark)');
 export const useUiStore = defineStore('ui', () => {
   const theme = ref<ThemeMode>(readTheme());
   const fontScale = ref<number>(readFontScale());
+  const isDark = ref(false);
   const imeMode = ref<ImeMode>(getImeMode());
   const drawerOpen = ref(false);
   const toasts = ref<ToastItem[]>([]);
@@ -44,10 +45,11 @@ export const useUiStore = defineStore('ui', () => {
   }
 
   function applyTheme(mode: ThemeMode = theme.value): void {
-    const isDark = mode === 'dark' || (mode === 'auto' && darkMq.matches);
-    document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
+    const dark = mode === 'dark' || (mode === 'auto' && darkMq.matches);
+    isDark.value = dark;
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', isDark ? '#0e1621' : '#edf4fb');
+    if (meta) meta.setAttribute('content', dark ? '#0e1621' : '#edf4fb');
   }
 
   function setTheme(mode: ThemeMode): void {
@@ -105,6 +107,7 @@ export const useUiStore = defineStore('ui', () => {
   return {
     theme,
     fontScale,
+    isDark,
     locale: currentLocale,
     imeMode,
     drawerOpen,

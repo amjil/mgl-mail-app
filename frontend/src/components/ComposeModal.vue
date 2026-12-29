@@ -3,7 +3,7 @@ import { nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import type { EditorBlockNode } from 'mongolian-editor';
 import MailComposerEditor from '@/components/MailComposerEditor.vue';
 import { t } from '@/i18n';
-import { attachFieldIme, dismissOwnedIme } from '@/ime';
+import { attachFieldIme, dismissOwnedIme, isImeComposing } from '@/ime';
 import { useAccountsStore } from '@/stores/accounts';
 import { useComposeStore } from '@/stores/compose';
 
@@ -84,15 +84,28 @@ function detachSubjectIme(): void {
   subjectIme = null;
 }
 
+function onComposeKeyDown(e: KeyboardEvent): void {
+  if (!compose.open || compose.sending) return;
+  if (e.key === 'Escape' && !isImeComposing()) {
+    e.preventDefault();
+    void compose.closeModal();
+  } else if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && compose.sendStatus !== 'unknown') {
+    e.preventDefault();
+    void handleSendClick(false);
+  }
+}
+
 watch(
   () => compose.open,
   async (isOpen) => {
     detachSubjectIme();
     if (!isOpen) {
+      window.removeEventListener('keydown', onComposeKeyDown);
       dismissOwnedIme();
       showDraftsPanel.value = false;
       return;
     }
+    window.addEventListener('keydown', onComposeKeyDown);
     showCcBcc.value = compose.cc.length > 0 || compose.bcc.length > 0;
     await compose.refreshDrafts();
     await nextTick();
@@ -102,14 +115,17 @@ watch(
   },
 );
 
-onBeforeUnmount(detachSubjectIme);
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onComposeKeyDown);
+  detachSubjectIme();
+});
 </script>
 
 <template>
   <Teleport to="body">
     <div v-if="compose.open" class="compose-backdrop" @click.self="!compose.sending && compose.closeModal()">
       <section class="compose-modal" role="dialog" aria-modal="true" :aria-label="t('compose')">
-        <!-- Top toolbar -->
+        <!-- Column 1: Vertical Action Rail -->
         <header class="compose-modal__bar">
           <button
             type="button"
@@ -117,7 +133,8 @@ onBeforeUnmount(detachSubjectIme);
             :disabled="compose.sending || compose.sendStatus === 'unknown'"
             @click="handleSendClick(false)"
           >
-            {{ compose.sending ? t('sending') : `➤ ${t('send')}` }}
+            <span class="compose-glyph" aria-hidden="true">➤</span>
+            <span>{{ compose.sending ? t('sending') : t('send') }}</span>
           </button>
 
           <button
@@ -129,7 +146,8 @@ onBeforeUnmount(detachSubjectIme);
           </button>
 
           <button type="button" class="btn" @click="attachInputRef?.click()">
-            📎 {{ t('addAttachment') }}
+            <span class="compose-glyph" aria-hidden="true">📎</span>
+            <span>{{ t('addAttachment') }}</span>
           </button>
           <input ref="attachInputRef" type="file" multiple hidden @change="handleAttachPick" />
 
@@ -139,7 +157,8 @@ onBeforeUnmount(detachSubjectIme);
             :class="{ 'is-active': showDraftsPanel }"
             @click="showDraftsPanel = !showDraftsPanel"
           >
-            {{ t('drafts') }} ({{ compose.drafts.length }})
+            <span>{{ t('drafts') }}</span>
+            <span class="compose-count">{{ compose.drafts.length }}</span>
           </button>
 
           <span v-if="compose.lastSavedAt" class="compose-saved-hint">{{ t('draftSaved') }}</span>
@@ -158,15 +177,16 @@ onBeforeUnmount(detachSubjectIme);
 
           <button
             type="button"
-            class="btn"
+            class="btn compose-close-btn"
             :disabled="compose.sending"
+            :title="t('cancel')"
             @click="compose.closeModal()"
           >
             ✕
           </button>
         </header>
 
-        <!-- Unknown delivery: block automatic resend -->
+        <!-- Optional Column: Unknown delivery warning -->
         <div v-if="compose.sendStatus === 'unknown'" class="compose-unknown-banner" role="alert">
           <div class="compose-unknown-banner__text">
             <strong>{{ t('sendUnknownTitle') }}</strong>
@@ -182,7 +202,7 @@ onBeforeUnmount(detachSubjectIme);
           </button>
         </div>
 
-        <!-- Local drafts drawer -->
+        <!-- Optional Column: Local drafts list -->
         <div v-if="showDraftsPanel" class="compose-drafts-bar">
           <span v-if="!compose.drafts.length" class="compose-saved-hint">{{ t('noDrafts') }}</span>
           <button
@@ -194,14 +214,14 @@ onBeforeUnmount(detachSubjectIme);
             @click="compose.loadDraft(d); showDraftsPanel = false"
           >
             <span>{{ d.subject || t('noSubject') }}</span>
-            <span class="draft-chip__to">{{ d.to[0] || '' }}</span>
+            <span v-if="d.to[0]" class="draft-chip__to">{{ d.to[0] }}</span>
           </button>
         </div>
 
-        <!-- Header fields -->
+        <!-- Column 2: Vertical Header Rail (From / To / CC / BCC / Attachments) -->
         <div class="compose-headers">
-          <div v-if="accountsStore.accounts.length > 1" class="compose-row">
-            <span class="compose-row__lbl">{{ t('fromLabel') }}</span>
+          <div v-if="accountsStore.accounts.length > 1" class="compose-col">
+            <span class="compose-col__lbl">{{ t('fromLabel') }}</span>
             <select v-model="compose.accountId" class="compose-select" @change="compose.scheduleDraftSave()">
               <option v-for="acc in accountsStore.accounts" :key="acc.id" :value="acc.id">
                 {{ acc.account_name }} ({{ acc.email_address }})
@@ -210,40 +230,45 @@ onBeforeUnmount(detachSubjectIme);
           </div>
 
           <!-- To -->
-          <div class="compose-row">
-            <span class="compose-row__lbl">{{ t('toLabel') }}</span>
+          <div class="compose-col">
+            <span class="compose-col__lbl">{{ t('toLabel') }}</span>
             <div class="recipient-chips">
               <span v-for="(addr, idx) in compose.to" :key="addr" class="rcpt-chip">
-                {{ addr }}
+                <span class="rcpt-chip__txt">{{ addr }}</span>
                 <button type="button" class="rcpt-chip__x" @click="removeRecipient('to', idx)">×</button>
               </span>
               <input
                 v-model="toInput"
                 type="email"
-                class="rcpt-input"
+                class="mn-input mn-input-latin rcpt-input"
                 :placeholder="t('recipientPlaceholder')"
                 @keydown="onRecipientKeydown($event, 'to')"
                 @blur="commitRecipient('to')"
               />
             </div>
-            <button type="button" class="btn compose-cc-toggle" @click="showCcBcc = !showCcBcc">
+            <button
+              type="button"
+              class="chip compose-cc-toggle"
+              :class="{ 'is-active': showCcBcc }"
+              @click="showCcBcc = !showCcBcc"
+            >
               CC/BCC
             </button>
           </div>
 
           <!-- CC & BCC -->
           <template v-if="showCcBcc">
-            <div class="compose-row">
-              <span class="compose-row__lbl">{{ t('ccLabel') }}</span>
+            <div class="compose-col">
+              <span class="compose-col__lbl">{{ t('ccLabel') }}</span>
               <div class="recipient-chips">
                 <span v-for="(addr, idx) in compose.cc" :key="addr" class="rcpt-chip">
-                  {{ addr }}
+                  <span class="rcpt-chip__txt">{{ addr }}</span>
                   <button type="button" class="rcpt-chip__x" @click="removeRecipient('cc', idx)">×</button>
                 </span>
                 <input
                   v-model="ccInput"
                   type="email"
-                  class="rcpt-input"
+                  class="mn-input mn-input-latin rcpt-input"
                   :placeholder="t('recipientPlaceholder')"
                   @keydown="onRecipientKeydown($event, 'cc')"
                   @blur="commitRecipient('cc')"
@@ -251,17 +276,17 @@ onBeforeUnmount(detachSubjectIme);
               </div>
             </div>
 
-            <div class="compose-row">
-              <span class="compose-row__lbl">{{ t('bccLabel') }}</span>
+            <div class="compose-col">
+              <span class="compose-col__lbl">{{ t('bccLabel') }}</span>
               <div class="recipient-chips">
                 <span v-for="(addr, idx) in compose.bcc" :key="addr" class="rcpt-chip">
-                  {{ addr }}
+                  <span class="rcpt-chip__txt">{{ addr }}</span>
                   <button type="button" class="rcpt-chip__x" @click="removeRecipient('bcc', idx)">×</button>
                 </span>
                 <input
                   v-model="bccInput"
                   type="email"
-                  class="rcpt-input"
+                  class="mn-input mn-input-latin rcpt-input"
                   :placeholder="t('recipientPlaceholder')"
                   @keydown="onRecipientKeydown($event, 'bcc')"
                   @blur="commitRecipient('bcc')"
@@ -270,37 +295,42 @@ onBeforeUnmount(detachSubjectIme);
             </div>
           </template>
 
-          <!-- Subject (Mongolian IME) -->
-          <div class="compose-row">
-            <span class="compose-row__lbl">{{ t('titleLabel') }}</span>
-            <input
-              ref="subjectInputRef"
-              v-model="compose.subject"
-              type="text"
-              class="compose-subject-input"
-              :placeholder="t('subjectPlaceholder')"
-              lang="mn-Mong"
-              spellcheck="false"
-              @input="compose.scheduleDraftSave()"
-            />
+          <!-- Pending attachments -->
+          <div v-if="compose.attachments.length" class="compose-col compose-attachments">
+            <span class="compose-col__lbl">{{ t('attachments') }}</span>
+            <div class="recipient-chips">
+              <span v-for="(file, idx) in compose.attachments" :key="`${file.name}-${idx}`" class="rcpt-chip">
+                <span class="compose-glyph" aria-hidden="true">📎</span>
+                <span class="rcpt-chip__txt">{{ file.name }} ({{ formatBytes(file.size) }})</span>
+                <button type="button" class="rcpt-chip__x" @click="compose.removeAttachment(idx)">×</button>
+              </span>
+            </div>
           </div>
         </div>
 
-        <!-- Vertical mongolian-editor body -->
+        <!-- Column 3: Vertical Subject Rail -->
+        <div class="compose-subject-rail">
+          <label class="compose-subject-lbl" for="compose-subject-field">{{ t('titleLabel') }}</label>
+          <input
+            id="compose-subject-field"
+            ref="subjectInputRef"
+            v-model="compose.subject"
+            type="text"
+            class="mn-input compose-subject-input"
+            :placeholder="t('subjectPlaceholder')"
+            lang="mn-Mong"
+            spellcheck="false"
+            @input="compose.scheduleDraftSave()"
+          />
+        </div>
+
+        <!-- Column 4: Vertical mongolian-editor Body -->
         <div class="compose-body">
           <MailComposerEditor
             :model-value="compose.blocks"
             :seed-version="compose.editorSeedVersion"
             @update:model-value="handleBlocksUpdate"
           />
-        </div>
-
-        <!-- Pending attachments -->
-        <div v-if="compose.attachments.length" class="compose-attachments">
-          <span v-for="(file, idx) in compose.attachments" :key="`${file.name}-${idx}`" class="rcpt-chip">
-            📎 {{ file.name }} ({{ formatBytes(file.size) }})
-            <button type="button" class="rcpt-chip__x" @click="compose.removeAttachment(idx)">×</button>
-          </span>
         </div>
       </section>
     </div>

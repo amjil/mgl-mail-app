@@ -19,6 +19,9 @@ func TestClassifyFolderRole(t *testing.T) {
 	if got := classifyFolderRole("Work/2026", '/', nil); got != "custom" {
 		t.Fatalf("got %q, want custom", got)
 	}
+	if got := classifyFolderRole("草稿夹", '/', nil); got != "drafts" {
+		t.Fatalf("got %q, want drafts", got)
+	}
 }
 
 func TestParseAndFormatPartPath(t *testing.T) {
@@ -109,5 +112,12 @@ func TestSeqTailWindow(t *testing.T) {
 	s, e = seqTailWindow(30, 100)
 	if s != 1 || e != 30 {
 		t.Fatalf("got %d..%d, want 1..30", s, e)
+	}
+}
+
+func TestFilterUIDsAtLeast(t *testing.T) {
+	got := filterUIDsAtLeast([]goimap.UID{12, 50, 51, 90}, 50)
+	if len(got) != 3 || got[0] != 50 || got[2] != 90 {
+		t.Fatalf("unexpected filtered uids: %v", got)
 	}
 }

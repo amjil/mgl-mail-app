@@ -68,8 +68,19 @@ type SyncResult struct {
 	LastUID            uint32          `json:"last_uid"`
 	HighestModSeq      uint64          `json:"highest_modseq"`
 	TotalMessages      uint32          `json:"total_messages"`
+	Reconciled         bool            `json:"reconciled"`
+	ReconcileFromUID   uint32          `json:"reconcile_from_uid,omitempty"`
+	ExistingUIDs       []uint32        `json:"existing_uids"`
 	NewMessages        []MessageHeader `json:"new_messages"`
 	FlagUpdates        []FlagUpdate    `json:"flag_updates"`
+}
+
+type SearchMessagesResult struct {
+	FolderName   string          `json:"folder_name"`
+	UIDValidity  uint32          `json:"uid_validity"`
+	Query        string          `json:"query"`
+	TotalMatched int             `json:"total_matched"`
+	Messages     []MessageHeader `json:"messages"`
 }
 
 type ListMessagesResult struct {
@@ -238,7 +249,14 @@ func (s *Service) GetSyncStatus(ctx context.Context, userID, accountID uuid.UUID
 	return s.syncStore.ListByAccount(ctx, accountID)
 }
 
-func (s *Service) SyncFolder(ctx context.Context, userID, accountID uuid.UUID, folder string, limit int) (*SyncResult, error) {
+func (s *Service) SyncFolder(
+	ctx context.Context,
+	userID, accountID uuid.UUID,
+	folder string,
+	limit int,
+	minCachedUID uint32,
+	forceInitial bool,
+) (*SyncResult, error) {
 	folder = strings.TrimSpace(folder)
 	if folder == "" {
 		folder = "INBOX"
@@ -271,7 +289,7 @@ func (s *Service) SyncFolder(ctx context.Context, userID, accountID uuid.UUID, f
 		}
 
 		uidValidityChanged := prevState != nil && prevState.UIDValidity != 0 && prevState.UIDValidity != sel.UIDValidity
-		isInitial := prevState == nil || prevState.LastUID == 0 || uidValidityChanged
+		isInitial := prevState == nil || prevState.LastUID == 0 || uidValidityChanged || forceInitial
 
 		res := &SyncResult{
 			FolderName:         folder,
@@ -279,12 +297,15 @@ func (s *Service) SyncFolder(ctx context.Context, userID, accountID uuid.UUID, f
 			UIDValidityChanged: uidValidityChanged,
 			HighestModSeq:      sel.HighestModSeq,
 			TotalMessages:      sel.NumMessages,
+			ExistingUIDs:       make([]uint32, 0),
 			NewMessages:        make([]MessageHeader, 0),
 			FlagUpdates:        make([]FlagUpdate, 0),
 		}
 
 		if sel.NumMessages == 0 {
 			res.LastUID = 0
+			res.Reconciled = true
+			res.ReconcileFromUID = 1
 			result = res
 			return nil
 		}
@@ -315,12 +336,15 @@ func (s *Service) SyncFolder(ctx context.Context, userID, accountID uuid.UUID, f
 				res.NewMessages = append(res.NewMessages, hdr)
 			}
 			sortHeadersDesc(res.NewMessages)
+			if prevState != nil && !uidValidityChanged && prevState.LastUID > maxUID {
+				maxUID = prevState.LastUID
+			}
 			res.LastUID = maxUID
 			result = res
 			return nil
 		}
 
-		// Incremental sync: fetch headers with UID > prevState.LastUID.
+		// 增量拉取新增邮件头（UID > prevState.LastUID）
 		maxUID := prevState.LastUID
 		needFetchNew := sel.UIDNext == 0 || uint32(sel.UIDNext) > prevState.LastUID+1
 		if needFetchNew {
@@ -331,7 +355,6 @@ func (s *Service) SyncFolder(ctx context.Context, userID, accountID uuid.UUID, f
 				return fmt.Errorf("imap incremental fetch: %w", err)
 			}
 			for _, m := range msgs {
-				// RFC 3501: N:* can still return the highest existing UID when there is no new mail.
 				if uint32(m.UID) <= prevState.LastUID {
 					continue
 				}
@@ -345,7 +368,18 @@ func (s *Service) SyncFolder(ctx context.Context, userID, accountID uuid.UUID, f
 		}
 		res.LastUID = maxUID
 
-		// Flag sync prefers CONDSTORE CHANGEDSINCE and falls back to the latest 200-message window.
+		// 远端删信对齐：仅查询客户端缓存窗口 [minCachedUID, *] 内的存活 UID，避免拉取全邮箱
+		if minCachedUID > 0 {
+			var recRange goimap.UIDSet
+			recRange.AddRange(goimap.UID(minCachedUID), 0)
+			if sd, rErr := c.UIDSearch(&goimap.SearchCriteria{UID: []goimap.UIDSet{recRange}}, nil).Wait(); rErr == nil {
+				res.Reconciled = true
+				res.ReconcileFromUID = minCachedUID
+				res.ExistingUIDs = filterUIDsAtLeast(sd.AllUIDs(), minCachedUID)
+			}
+		}
+
+		// Flags 同步
 		if hasCondStore && prevState.HighestModSeq > 0 && sel.HighestModSeq > prevState.HighestModSeq {
 			var rangeSet goimap.UIDSet
 			rangeSet.AddRange(1, goimap.UID(prevState.LastUID))
@@ -393,11 +427,10 @@ func (s *Service) SyncFolder(ctx context.Context, userID, accountID uuid.UUID, f
 		return nil, err
 	}
 
-	// Persist only the sync cursor; never persist message headers or bodies.
 	if err := s.syncStore.Upsert(ctx, accountID, folder, result.UIDValidity, result.LastUID, result.HighestModSeq); err != nil {
 		return nil, err
 	}
-	if len(result.NewMessages) > 0 && !result.UIDValidityChanged && prevState != nil && prevState.LastUID > 0 {
+	if len(result.NewMessages) > 0 && !result.UIDValidityChanged && !forceInitial && prevState != nil && prevState.LastUID > 0 {
 		s.emitter.Emit(userID, accountID, ws.EventMessageNew, map[string]any{
 			"folder":       folder,
 			"uid_validity": result.UIDValidity,
@@ -957,4 +990,119 @@ func sortHeadersDesc(list []MessageHeader) {
 		}
 		return list[i].UID > list[j].UID
 	})
+}
+
+func (s *Service) SearchMessages(
+	ctx context.Context,
+	userID, accountID uuid.UUID,
+	folder, query string,
+	unreadOnly, starredOnly bool,
+	limit int,
+) (*SearchMessagesResult, error) {
+	folder = strings.TrimSpace(folder)
+	if folder == "" {
+		folder = "INBOX"
+	}
+	query = strings.TrimSpace(query)
+	if query == "" && !unreadOnly && !starredOnly {
+		return nil, fmt.Errorf("%w: query or filter is required", ErrValidation)
+	}
+	if limit <= 0 {
+		limit = DefaultListPageSize
+	}
+	if limit > MaxListPageSize {
+		limit = MaxListPageSize
+	}
+
+	var out *SearchMessagesResult
+	err := s.withAccountClient(ctx, userID, accountID, DefaultReadTimeout, func(_ *account.Account, c *imapclient.Client) error {
+		sel, err := c.Select(folder, &goimap.SelectOptions{ReadOnly: true}).Wait()
+		if err != nil {
+			return fmt.Errorf("imap select %q: %w", folder, err)
+		}
+
+		res := &SearchMessagesResult{
+			FolderName:  folder,
+			UIDValidity: sel.UIDValidity,
+			Query:       query,
+			Messages:    make([]MessageHeader, 0),
+		}
+		if sel.NumMessages == 0 {
+			out = res
+			return nil
+		}
+
+		criteria := &goimap.SearchCriteria{}
+		if unreadOnly {
+			criteria.NotFlag = append(criteria.NotFlag, goimap.FlagSeen)
+		}
+		if starredOnly {
+			criteria.Flag = append(criteria.Flag, goimap.FlagFlagged)
+		}
+		if query != "" {
+			criteria.Text = []string{query}
+		}
+
+		sd, err := c.UIDSearch(criteria, nil).Wait()
+		if err != nil && query != "" {
+			// 部分邮局不支持带非 ASCII 的 TEXT 搜索，自动降级为 Subject 头匹配
+			fallback := &goimap.SearchCriteria{
+				Flag:    criteria.Flag,
+				NotFlag: criteria.NotFlag,
+				Header: []goimap.SearchCriteriaHeaderField{
+					{Key: "Subject", Value: query},
+				},
+			}
+			sd, err = c.UIDSearch(fallback, nil).Wait()
+		}
+		if err != nil {
+			return fmt.Errorf("imap uid search: %w", err)
+		}
+
+		allUIDs := sd.AllUIDs()
+		res.TotalMatched = len(allUIDs)
+		if len(allUIDs) == 0 {
+			out = res
+			return nil
+		}
+
+		sort.Slice(allUIDs, func(i, j int) bool { return allUIDs[i] < allUIDs[j] })
+		if len(allUIDs) > limit {
+			allUIDs = allUIDs[len(allUIDs)-limit:]
+		}
+
+		headerOpts := &goimap.FetchOptions{
+			UID:           true,
+			Flags:         true,
+			Envelope:      true,
+			RFC822Size:    true,
+			InternalDate:  true,
+			BodyStructure: &goimap.FetchItemBodyStructure{Extended: true},
+		}
+		msgs, err := c.Fetch(goimap.UIDSetNum(allUIDs...), headerOpts).Collect()
+		if err != nil {
+			return fmt.Errorf("imap fetch search results: %w", err)
+		}
+		for _, m := range msgs {
+			res.Messages = append(res.Messages, bufferToHeader(m, folder, sel.UIDValidity))
+		}
+		sortHeadersDesc(res.Messages)
+		out = res
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func filterUIDsAtLeast(uids []goimap.UID, minUID uint32) []uint32 {
+	out := make([]uint32, 0, len(uids))
+	for _, u := range uids {
+		v := uint32(u)
+		if v >= minUID {
+			out = append(out, v)
+		}
+	}
+	return out
 }

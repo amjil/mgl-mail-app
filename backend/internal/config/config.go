@@ -71,7 +71,7 @@ func Load() (*Config, error) {
 			GmailClientSecret:   strings.TrimSpace(os.Getenv("GMAIL_OAUTH_CLIENT_SECRET")),
 			OutlookClientID:     strings.TrimSpace(os.Getenv("OUTLOOK_OAUTH_CLIENT_ID")),
 			OutlookClientSecret: strings.TrimSpace(os.Getenv("OUTLOOK_OAUTH_CLIENT_SECRET")),
-			OutlookTenant:       envOr("OUTLOOK_OAUTH_TENANT", "common"),
+			OutlookTenant:       envOr("OUTLOOK_OAUTH_TENANT", "consumers"),
 		},
 	}
 

@@ -42,12 +42,10 @@ const sanitized = computed(() => {
   });
 });
 
-const isDarkTheme = computed(() => document.documentElement.dataset.theme === 'dark');
-
 const iframeSrcDoc = computed(() => {
   if (!sanitized.value) return '';
   return buildSandboxSrcDoc(sanitized.value.html, {
-    dark: isDarkTheme.value,
+    dark: ui.isDark,
     vertical: viewMode.value === 'vertical',
     fontScale: ui.fontScale,
     origin: location.origin,

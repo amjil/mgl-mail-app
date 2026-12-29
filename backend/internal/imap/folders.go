@@ -50,13 +50,13 @@ func classifyFolderRole(rawName string, delim rune, attrs []goimap.MailboxAttr) 
 	leaf := leafFolderName(rawName, delim)
 	lower := strings.ToLower(strings.TrimSpace(leaf))
 	switch lower {
-	case "sent", "sent items", "sent messages", "sent mail", "已发送", "发件箱":
+	case "sent", "sent items", "sent messages", "sent mail", "已发送", "发件箱", "已发邮件":
 		return "sent"
-	case "drafts", "draft", "草稿", "草稿箱":
+	case "drafts", "draft", "草稿", "草稿箱", "草稿夹":
 		return "drafts"
-	case "trash", "deleted", "deleted items", "deleted messages", "bin", "已删除", "废纸篓", "回收站":
+	case "trash", "deleted", "deleted items", "deleted messages", "bin", "已删除", "废纸篓", "回收站", "废件箱":
 		return "trash"
-	case "spam", "junk", "junk e-mail", "junk email", "bulk mail", "垃圾邮件", "广告邮件":
+	case "spam", "junk", "junk e-mail", "junk email", "bulk mail", "垃圾邮件", "广告邮件", "垃圾箱":
 		return "spam"
 	case "archive", "all mail", "归档", "所有邮件":
 		return "archive"

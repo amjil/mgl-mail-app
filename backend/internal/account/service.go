@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/mail"
 	"strings"
 	"time"
@@ -335,6 +336,7 @@ func (s *Service) HandleOAuthCallback(ctx context.Context, state, code, provider
 
 	creds, email, err := s.oauth.ExchangeCode(ctx, st.Provider, code, st.PKCEVerifier)
 	if err != nil {
+		slog.Warn("mail oauth code exchange failed", "provider", st.Provider, "err", err)
 		return appendAccountOAuthResult(st.FERedirectURI, st.AccountID, "error", "exchange_failed"), nil
 	}
 

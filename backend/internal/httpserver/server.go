@@ -90,6 +90,7 @@ func NewRouter(deps Dependencies) http.Handler {
 			authed.Post("/accounts/{id}/sync", deps.IMAPHandler.Sync)
 			authed.Get("/accounts/{id}/sync/status", deps.IMAPHandler.SyncStatus)
 			authed.Get("/accounts/{id}/messages", deps.IMAPHandler.ListMessages)
+			authed.Get("/accounts/{id}/messages/search", deps.IMAPHandler.SearchMessages)
 			authed.Get("/accounts/{id}/messages/{uid}/body", deps.IMAPHandler.GetMessageBody)
 			authed.Get("/accounts/{id}/messages/{uid}/attachments", deps.IMAPHandler.ListAttachments)
 			authed.Post("/accounts/{id}/messages/actions", deps.IMAPHandler.BatchAction)
