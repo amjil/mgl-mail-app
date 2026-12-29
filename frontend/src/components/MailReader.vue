@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
-import type { AttachmentMeta } from '@/api/mail';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import type { AttachmentMeta, FolderInfo } from '@/api/mail';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
-import { t } from '@/i18n';
+import { t, type MessageKey } from '@/i18n';
 import { isMessageStarred, isMessageUnread, useMailStore } from '@/stores/mail';
 import { useUiStore } from '@/stores/ui';
 import { buildSandboxSrcDoc, sanitizeMailHtml } from '@/utils/mailHtml';
@@ -20,9 +20,26 @@ const allowRemoteImages = ref(false);
 const viewMode = ref<'vertical' | 'horizontal'>('vertical');
 const cidUrls = ref<Record<string, string>>({});
 const moveMenuOpen = ref(false);
+const moveBtnRef = ref<HTMLButtonElement | null>(null);
+const moveMenuStyle = ref<Record<string, string>>({});
 const expungeConfirmOpen = ref(false);
 const dangerousDownloadTarget = ref<AttachmentMeta | null>(null);
 const downloadingPartId = ref('');
+
+const ROLE_LABELS: Record<FolderInfo['role'], MessageKey | null> = {
+  inbox: 'folderInbox',
+  sent: 'folderSent',
+  drafts: 'folderDrafts',
+  trash: 'folderTrash',
+  spam: 'folderSpam',
+  archive: 'folderArchive',
+  custom: null,
+};
+
+function folderLabel(f: FolderInfo): string {
+  const key = ROLE_LABELS[f.role];
+  return key ? t(key) : f.display_name;
+}
 
 function revokeCidUrls(): void {
   Object.values(cidUrls.value).forEach((u) => URL.revokeObjectURL(u));
@@ -57,6 +74,40 @@ const isTrashFolder = computed(() => mail.activeFolder?.role === 'trash');
 const moveTargets = computed(() =>
   mail.folders.filter((f) => f.selectable && f.raw_name !== mail.activeFolderName),
 );
+
+function positionMoveMenu(): void {
+  const rect = moveBtnRef.value?.getBoundingClientRect();
+  if (!rect) return;
+  const vw = window.visualViewport?.width ?? window.innerWidth;
+  const vh = window.visualViewport?.height ?? window.innerHeight;
+  const left = Math.max(8, Math.round(rect.right + 8));
+  const top = Math.max(8, Math.min(Math.round(rect.top), Math.max(8, Math.round(vh - 220))));
+  moveMenuStyle.value = {
+    left: `${left}px`,
+    top: `${top}px`,
+    maxWidth: `${Math.max(150, Math.round(vw - left - 12))}px`,
+  };
+}
+
+function toggleMoveMenu(): void {
+  moveMenuOpen.value = !moveMenuOpen.value;
+  if (moveMenuOpen.value) positionMoveMenu();
+}
+
+function onDocPointerDown(e: PointerEvent): void {
+  if (!moveMenuOpen.value) return;
+  const target = e.target as Node | null;
+  if (moveBtnRef.value?.contains(target)) return;
+  const menuEl = document.getElementById('mgl-reader-move-menu');
+  if (menuEl?.contains(target)) return;
+  moveMenuOpen.value = false;
+}
+
+function onKeyDown(e: KeyboardEvent): void {
+  if (e.key === 'Escape' && moveMenuOpen.value) {
+    moveMenuOpen.value = false;
+  }
+}
 
 function formatSize(bytes: number): string {
   if (!bytes || bytes <= 0) return '0 B';
@@ -108,7 +159,18 @@ watch(
   },
 );
 
-onBeforeUnmount(revokeCidUrls);
+onMounted(() => {
+  document.addEventListener('pointerdown', onDocPointerDown, true);
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('resize', positionMoveMenu);
+});
+
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', onDocPointerDown, true);
+  window.removeEventListener('keydown', onKeyDown);
+  window.removeEventListener('resize', positionMoveMenu);
+  revokeCidUrls();
+});
 
 function triggerBlobDownload(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
@@ -190,9 +252,12 @@ async function confirmExpunge(): Promise<void> {
     </div>
 
     <template v-else>
-      <!-- Top action bar -->
+      <!-- Column 1: Left Vertical Action Rail -->
       <header class="mail-reader__bar">
-        <button type="button" class="btn reader-back-btn" @click="emit('back')">← {{ t('back') }}</button>
+        <button type="button" class="btn reader-back-btn" @click="emit('back')">
+          <span class="reader-glyph" aria-hidden="true">←</span>
+          <span>{{ t('back') }}</span>
+        </button>
 
         <button type="button" class="btn" @click="emit('composeAction', 'reply')">
           {{ t('reply') }}
@@ -205,33 +270,32 @@ async function confirmExpunge(): Promise<void> {
         </button>
 
         <button type="button" class="btn" @click="handleToggleStar">
-          {{ isMessageStarred(msg.flags) ? `★ ${t('unstar')}` : `☆ ${t('star')}` }}
+          <span class="reader-glyph" aria-hidden="true">
+            {{ isMessageStarred(msg.flags) ? '★' : '☆' }}
+          </span>
+          <span>{{ isMessageStarred(msg.flags) ? t('unstar') : t('star') }}</span>
         </button>
 
         <button type="button" class="btn" @click="handleToggleRead">
           {{ isMessageUnread(msg.flags) ? t('markRead') : t('markUnread') }}
         </button>
 
-        <div class="reader-move-wrap">
-          <button type="button" class="btn" @click="moveMenuOpen = !moveMenuOpen">
-            {{ t('moveTo') }} ▾
-          </button>
-          <div v-if="moveMenuOpen" class="reader-move-menu">
-            <button
-              v-for="f in moveTargets"
-              :key="f.raw_name"
-              type="button"
-              class="reader-move-item"
-              @click="handleMoveTo(f.raw_name)"
-            >
-              {{ f.display_name }}
-            </button>
-          </div>
-        </div>
+        <button
+          ref="moveBtnRef"
+          type="button"
+          class="btn"
+          :class="{ 'is-active': moveMenuOpen }"
+          @click="toggleMoveMenu"
+        >
+          <span>{{ t('moveTo') }}</span>
+          <span class="reader-glyph" aria-hidden="true">▸</span>
+        </button>
 
         <button type="button" class="btn btn--danger" @click="handleDeleteClick">
           {{ isTrashFolder ? t('deleteForever') : t('moveToTrash') }}
         </button>
+
+        <div class="reader-bar-spacer" />
 
         <button
           type="button"
@@ -242,39 +306,85 @@ async function confirmExpunge(): Promise<void> {
         </button>
       </header>
 
-      <!-- Message header metadata -->
-      <div class="mail-reader__meta">
-        <h2 class="mail-reader__subject">{{ msg.subject || t('noSubject') }}</h2>
+      <!-- Column 2: Vertical Header Metadata -->
+      <aside class="mail-reader__meta mn-surface">
+        <h2
+          class="mail-reader__subject"
+          :class="{ 'is-sideways': !containsMongolian(msg.subject || t('noSubject')) }"
+        >
+          {{ msg.subject || t('noSubject') }}
+        </h2>
+
         <div class="mail-reader__meta-row">
-          <span class="mail-reader__meta-lbl">{{ t('fromLabel') }}:</span>
-          <span>{{ msg.from }}</span>
-          <span v-if="msg.fromEmail && !msg.from.includes(msg.fromEmail)" class="mail-reader__meta-dim">
+          <span class="mail-reader__meta-lbl">{{ t('fromLabel') }}</span>
+          <span
+            class="mail-reader__meta-val"
+            :class="{ 'is-sideways': !containsMongolian(msg.from) }"
+          >
+            {{ msg.from || msg.fromEmail }}
+          </span>
+          <span
+            v-if="msg.fromEmail && !msg.from.includes(msg.fromEmail)"
+            class="mail-reader__meta-dim"
+          >
             &lt;{{ msg.fromEmail }}&gt;
           </span>
         </div>
-        <div v-if="msg.to.length" class="mail-reader__meta-row">
-          <span class="mail-reader__meta-lbl">{{ t('toLabel') }}:</span>
-          <span>{{ msg.to.join(', ') }}</span>
-        </div>
-        <div v-if="msg.cc?.length" class="mail-reader__meta-row">
-          <span class="mail-reader__meta-lbl">{{ t('ccLabel') }}:</span>
-          <span>{{ msg.cc.join(', ') }}</span>
-        </div>
-        <div class="mail-reader__meta-dim">{{ formatDateTime(msg.date) }}</div>
-      </div>
 
-      <!-- Remote image block banner -->
+        <div v-if="msg.to.length" class="mail-reader__meta-row">
+          <span class="mail-reader__meta-lbl">{{ t('toLabel') }}</span>
+          <span class="mail-reader__meta-dim">{{ msg.to.join(', ') }}</span>
+        </div>
+
+        <div v-if="msg.cc?.length" class="mail-reader__meta-row">
+          <span class="mail-reader__meta-lbl">{{ t('ccLabel') }}</span>
+          <span class="mail-reader__meta-dim">{{ msg.cc.join(', ') }}</span>
+        </div>
+
+        <div class="mail-reader__meta-date">{{ formatDateTime(msg.date) }}</div>
+      </aside>
+
+      <!-- Optional Column 3: Remote Image Block Strip -->
       <div
         v-if="sanitized && sanitized.blockedRemoteImages > 0 && !allowRemoteImages"
         class="reader-remote-banner"
       >
-        <span>{{ t('remoteImagesBlocked') }} ({{ sanitized.blockedRemoteImages }})</span>
+        <span class="reader-remote-banner__txt">
+          {{ t('remoteImagesBlocked') }} ({{ sanitized.blockedRemoteImages }})
+        </span>
         <button type="button" class="btn btn--primary reader-remote-btn" @click="allowRemoteImages = true">
           {{ t('loadRemoteImages') }}
         </button>
       </div>
 
-      <!-- Body: loading / sandboxed HTML iframe / native plain text -->
+      <!-- Optional Column 4: Vertical Attachments Strip -->
+      <aside v-if="mail.activeAttachments.length" class="mail-reader__attachments mn-surface">
+        <span class="mail-reader__att-title">
+          {{ t('attachments') }} ({{ mail.activeAttachments.length }})
+        </span>
+        <div class="mail-reader__att-list">
+          <button
+            v-for="att in mail.activeAttachments"
+            :key="att.part_id"
+            type="button"
+            class="att-pill"
+            :class="{ 'is-dangerous': att.dangerous }"
+            :disabled="downloadingPartId === att.part_id"
+            @click="handleAttachmentClick(att)"
+          >
+            <span v-if="att.dangerous" class="att-pill__warn" aria-hidden="true">⚠</span>
+            <span
+              class="att-pill__name"
+              :class="{ 'is-sideways': !containsMongolian(att.filename) }"
+            >
+              {{ att.filename }}
+            </span>
+            <span class="att-pill__size">{{ formatSize(att.size) }}</span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- Main Column: Body (Loading / Sandboxed HTML / Native Plain Text) -->
       <div class="mail-reader__content">
         <div v-if="mail.loadingBody && !body" class="mail-reader__empty">
           <p>{{ t('loading') }}</p>
@@ -297,27 +407,28 @@ async function confirmExpunge(): Promise<void> {
           {{ body?.textBody || t('noMessages') }}
         </div>
       </div>
-
-      <!-- Attachment list (on-demand streamed download) -->
-      <div v-if="mail.activeAttachments.length" class="mail-reader__attachments">
-        <span class="mail-reader__att-title">{{ t('attachments') }} ({{ mail.activeAttachments.length }})</span>
-        <div class="mail-reader__att-list">
-          <button
-            v-for="att in mail.activeAttachments"
-            :key="att.part_id"
-            type="button"
-            class="att-pill"
-            :class="{ 'is-dangerous': att.dangerous }"
-            :disabled="downloadingPartId === att.part_id"
-            @click="handleAttachmentClick(att)"
-          >
-            <span v-if="att.dangerous" class="att-pill__warn" aria-hidden="true">⚠</span>
-            <span class="att-pill__name">{{ att.filename }}</span>
-            <span class="att-pill__size">{{ formatSize(att.size) }}</span>
-          </button>
-        </div>
-      </div>
     </template>
+
+    <!-- Teleported Vertical Move-To Menu -->
+    <Teleport to="body">
+      <div
+        v-if="moveMenuOpen"
+        id="mgl-reader-move-menu"
+        class="reader-move-menu"
+        :style="moveMenuStyle"
+        role="menu"
+      >
+        <button
+          v-for="f in moveTargets"
+          :key="f.raw_name"
+          type="button"
+          class="reader-move-menu__item"
+          @click="handleMoveTo(f.raw_name)"
+        >
+          {{ folderLabel(f) }}
+        </button>
+      </div>
+    </Teleport>
 
     <ConfirmDialog
       :open="expungeConfirmOpen"

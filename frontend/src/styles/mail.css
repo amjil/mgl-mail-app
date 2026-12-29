@@ -293,7 +293,7 @@
   align-self: center;
 }
 
-/* Column 3: Safe Dual-View Mail Reader */
+/* Column 3: Safe Dual-View Mail Reader (Left-to-Right Vertical-LR Layout) */
 .mail-reader-pane {
   flex: 1 1 auto;
   min-width: 0;
@@ -302,9 +302,11 @@
 
 .mail-reader {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   height: 100%;
+  width: 100%;
   min-width: 0;
+  overflow: hidden;
   background: var(--app-bg-2);
 }
 
@@ -315,56 +317,100 @@
   color: var(--app-muted);
   font-family: var(--app-font-mongol);
   writing-mode: vertical-lr;
+  -webkit-writing-mode: vertical-lr;
   font-size: 17px;
 }
 
+/* Reader Column 1: Left Vertical Action Rail */
 .mail-reader__bar {
   flex: 0 0 auto;
+  writing-mode: vertical-lr;
+  -webkit-writing-mode: vertical-lr;
+  text-orientation: mixed;
+  font-family: var(--app-font-mongol);
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: row;
   align-items: center;
-  gap: 0.4rem;
-  padding: 0.6rem 0.9rem;
-  border-bottom: 1px solid var(--app-line);
-  background: color-mix(in srgb, var(--app-bg) 65%, var(--app-bg-2));
+  gap: 0.45rem;
+  padding: 0.8rem 0.48rem;
+  border-right: 1px solid var(--app-line);
+  background: color-mix(in srgb, var(--app-bg) 68%, var(--app-bg-2));
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+}
+
+.mail-reader__bar::-webkit-scrollbar {
+  display: none;
 }
 
 .mail-reader__bar .btn {
+  padding: 0.62rem 0.4rem;
+  font-size: 14px;
+}
+
+.mail-reader__bar .btn.is-active {
+  background: var(--app-accent-soft);
+  border-color: var(--app-accent);
+  color: var(--app-accent);
+}
+
+.reader-glyph {
   writing-mode: horizontal-tb;
-  padding: 0.42rem 0.7rem;
-  font-size: 13px;
+  font-family: var(--app-font-ui);
+  font-size: 12.5px;
+  line-height: 1;
 }
 
 .reader-back-btn {
   display: none;
 }
 
-.reader-mode-btn {
-  margin-left: auto;
+.reader-bar-spacer {
+  flex: 1 1 auto;
 }
 
-.reader-move-wrap {
-  position: relative;
-}
-
+/* Teleported Vertical Move-To Menu */
 .reader-move-menu {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  z-index: 30;
-  min-width: 10rem;
-  max-height: 16rem;
-  overflow-y: auto;
-  padding: 0.35rem;
-  border-radius: 0.7rem;
+  position: fixed;
+  z-index: var(--z-menu);
+  writing-mode: vertical-lr;
+  -webkit-writing-mode: vertical-lr;
+  text-orientation: mixed;
+  font-family: var(--app-font-mongol);
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-height: 8rem;
+  max-height: min(18rem, calc(var(--app-vh, 100dvh) - 2rem));
+  padding: 0.55rem 0.45rem;
+  border-radius: 0.85rem;
   border: 1px solid var(--app-line-strong);
   background: var(--app-surface-elevated);
   box-shadow: var(--app-shadow);
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
+  backdrop-filter: blur(14px);
+  overflow-x: auto;
+  overflow-y: hidden;
+  box-sizing: border-box;
 }
 
+.reader-move-menu__item {
+  border: 1px solid transparent;
+  border-radius: 0.55rem;
+  background: color-mix(in srgb, var(--app-bg-3) 42%, transparent);
+  color: var(--app-text);
+  padding: 0.55rem 0.4rem;
+  font-size: 14px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.reader-move-menu__item:hover {
+  background: var(--app-accent-soft);
+  color: var(--app-accent);
+}
+
+/* Shared item style kept for batch-move-menu in MailWorkspaceView */
 .reader-move-item {
   border: 0;
   border-radius: 0.45rem;
@@ -381,56 +427,190 @@
   color: var(--app-accent);
 }
 
+/* Reader Column 2: Vertical Header Metadata */
 .mail-reader__meta {
   flex: 0 0 auto;
-  padding: 0.8rem 1.1rem;
-  border-bottom: 1px solid var(--app-line);
+  writing-mode: vertical-lr;
+  -webkit-writing-mode: vertical-lr;
+  text-orientation: mixed;
+  font-family: var(--app-font-mongol);
   display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
+  flex-direction: column; /* columns flow left -> right */
+  align-items: flex-start;
+  gap: 0.55rem;
+  max-width: 15.5rem;
+  height: 100%;
+  padding: 1rem 0.75rem;
+  border-right: 1px solid var(--app-line);
+  background: color-mix(in srgb, var(--app-bg) 36%, var(--app-bg-2));
+  overflow-x: auto;
+  overflow-y: hidden;
+  box-sizing: border-box;
 }
 
 .mail-reader__subject {
   margin: 0;
-  font-size: 19px;
+  font-size: 20px;
   font-weight: 600;
-  line-height: 1.35;
+  line-height: 1.5;
+  padding-right: 0.45rem;
+  border-right: 1px solid var(--app-line);
+  max-inline-size: 100%;
+}
+
+.mail-reader__subject.is-sideways {
+  font-family: var(--app-font-ui);
+  text-orientation: sideways;
+  font-size: 16px;
 }
 
 .mail-reader__meta-row {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  font-size: 13px;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 0.4rem;
+  font-size: 14px;
+  line-height: 1.5;
 }
 
-.mail-reader__meta-lbl,
-.mail-reader__meta-dim {
+.mail-reader__meta-lbl {
   color: var(--app-muted);
-  font-size: 12px;
-}
-
-.reader-remote-banner {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.5rem 1.1rem;
-  background: var(--app-accent-soft);
-  border-bottom: 1px solid var(--app-line);
   font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
-.reader-remote-btn {
-  writing-mode: horizontal-tb;
-  padding: 0.35rem 0.75rem;
+.mail-reader__meta-val {
+  color: var(--app-text);
+  font-size: 15px;
+}
+
+.mail-reader__meta-val.is-sideways,
+.mail-reader__meta-dim,
+.mail-reader__meta-date {
+  font-family: var(--app-font-ui);
+  text-orientation: sideways;
   font-size: 12.5px;
 }
 
+.mail-reader__meta-dim,
+.mail-reader__meta-date {
+  color: var(--app-muted);
+}
+
+.mail-reader__meta-date {
+  margin-block-start: auto;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+/* Optional Column 3: Remote Image Block Strip */
+.reader-remote-banner {
+  flex: 0 0 auto;
+  writing-mode: vertical-lr;
+  -webkit-writing-mode: vertical-lr;
+  text-orientation: mixed;
+  font-family: var(--app-font-mongol);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.85rem 0.5rem;
+  background: var(--app-accent-soft);
+  border-right: 1px solid var(--app-line);
+  font-size: 14px;
+}
+
+.reader-remote-banner__txt {
+  color: var(--app-text);
+}
+
+.reader-remote-btn {
+  padding: 0.55rem 0.38rem;
+  font-size: 13.5px;
+}
+
+/* Optional Column 4: Vertical Attachments Strip */
+.mail-reader__attachments {
+  flex: 0 0 auto;
+  writing-mode: vertical-lr;
+  -webkit-writing-mode: vertical-lr;
+  text-orientation: mixed;
+  font-family: var(--app-font-mongol);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  max-width: 11rem;
+  height: 100%;
+  padding: 0.9rem 0.6rem;
+  border-right: 1px solid var(--app-line);
+  background: color-mix(in srgb, var(--app-bg) 52%, var(--app-bg-2));
+  overflow-x: auto;
+  overflow-y: hidden;
+  box-sizing: border-box;
+}
+
+.mail-reader__att-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--app-muted);
+  white-space: nowrap;
+}
+
+.mail-reader__att-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.att-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.55rem 0.38rem;
+  border: 1px solid var(--app-line-strong);
+  border-radius: 0.65rem;
+  background: var(--app-bg-2);
+  color: var(--app-text);
+  font-size: 13.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.att-pill:hover:not(:disabled) {
+  border-color: var(--app-accent);
+  background: var(--app-accent-soft);
+}
+
+.att-pill.is-dangerous {
+  border-color: color-mix(in srgb, var(--app-danger) 55%, transparent);
+}
+
+.att-pill__warn {
+  writing-mode: horizontal-tb;
+  color: var(--app-danger);
+  font-size: 12px;
+}
+
+.att-pill__name.is-sideways {
+  font-family: var(--app-font-ui);
+  text-orientation: sideways;
+  font-size: 12.5px;
+}
+
+.att-pill__size {
+  font-family: var(--app-font-ui);
+  text-orientation: sideways;
+  color: var(--app-muted);
+  font-size: 11px;
+}
+
+/* Main Column: Content Area */
 .mail-reader__content {
   flex: 1 1 auto;
-  min-height: 0;
+  min-width: 0;
+  height: 100%;
   position: relative;
   display: flex;
 }
@@ -469,59 +649,6 @@
   font-size: calc(15px * var(--app-font-scale, 1));
   line-height: 1.65;
   overflow-y: auto;
-}
-
-.mail-reader__attachments {
-  flex: 0 0 auto;
-  padding: 0.65rem 1.1rem;
-  border-top: 1px solid var(--app-line);
-  background: color-mix(in srgb, var(--app-bg) 55%, var(--app-bg-2));
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
-}
-
-.mail-reader__att-title {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--app-muted);
-}
-
-.mail-reader__att-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-}
-
-.att-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.4rem 0.7rem;
-  border: 1px solid var(--app-line-strong);
-  border-radius: 0.6rem;
-  background: var(--app-bg-2);
-  color: var(--app-text);
-  font-size: 12.5px;
-  cursor: pointer;
-}
-
-.att-pill:hover:not(:disabled) {
-  border-color: var(--app-accent);
-  background: var(--app-accent-soft);
-}
-
-.att-pill.is-dangerous {
-  border-color: color-mix(in srgb, var(--app-danger) 55%, transparent);
-}
-
-.att-pill__warn {
-  color: var(--app-danger);
-}
-
-.att-pill__size {
-  color: var(--app-muted);
-  font-size: 11px;
 }
 
 /* ---------- Confirm dialog ---------- */
@@ -598,6 +725,23 @@
 
   .reader-back-btn {
     display: inline-flex;
+  }
+
+  .mail-reader {
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .mail-reader__meta {
+    max-width: 11.5rem;
+  }
+
+  .mail-reader__attachments {
+    max-width: 9.5rem;
+  }
+
+  .mail-reader__content {
+    min-width: calc(100vw - 3.4rem);
   }
 }
 

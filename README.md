@@ -60,6 +60,36 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8085/api/ws/t
 | `backend/internal/httpserver` | Routes, CORS, security headers |
 | `backend/migrations` | Embedded PostgreSQL migrations |
 | `frontend` | Vue 3 vertical-lr web client |
+| `deploy/nginx/mail.amjil.net.conf` | HTTPS reverse proxy and PWA static hosting |
+
+## Deploy
+
+Register a confidential **Mail** client in mgl-id (`make seed` creates it; override callbacks with `MAIL_REDIRECT_URIS`). The production redirect URI is `https://mail.amjil.net/api/auth/oidc/callback`. Put the printed client id/secret into `MGL_ID_CLIENT_ID` and `MGL_ID_CLIENT_SECRET`.
+
+On the API host (`100.64.0.8`), copy `backend/.env.example` to `backend/.env`, then set:
+
+```sh
+LISTEN_ADDR=100.64.0.8:8085
+CORS_ORIGINS=https://mail.amjil.net
+MGL_ID_CALLBACK_URL=https://mail.amjil.net/api/auth/oidc/callback
+MAIL_OAUTH_CALLBACK_URL=https://mail.amjil.net/api/accounts/oauth/callback
+```
+
+Start the production API:
+
+```sh
+cd backend
+./run.sh
+```
+
+Install `deploy/nginx/mail.amjil.net.conf` on the HTTPS edge, then publish the frontend:
+
+```sh
+cd frontend
+npm run deploy
+```
+
+`frontend/.env.production` leaves `VITE_API_BASE` empty so the built app uses the page origin. `npm run deploy` builds `dist/` and rsyncs it to `root@100.64.0.1:/var/www/mail/`, keeping `/.well-known/` for certificate renewal.
 
 ## API
 
