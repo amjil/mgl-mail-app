@@ -21,6 +21,8 @@ const accountsStore = useAccountsStore();
 const ui = useUiStore();
 
 const nameInputRef = ref<HTMLInputElement | null>(null);
+const passwordInputRef = ref<HTMLInputElement | null>(null);
+const showPassword = ref(false);
 let nameImeHandle: { destroy: () => void } | null = null;
 
 const showAdvanced = ref(false);
@@ -74,6 +76,7 @@ function applyPreset(presetId: string): void {
 }
 
 function resetForm(): void {
+  showPassword.value = false;
   errorText.value = '';
   probeResult.value = null;
   saving.value = false;
@@ -139,6 +142,26 @@ watch(
 );
 
 onBeforeUnmount(detachIme);
+
+async function pastePassword(): Promise<void> {
+  try {
+    if (!navigator.clipboard?.readText) {
+      throw new Error('no clipboard api');
+    }
+    const text = (await navigator.clipboard.readText()).trim();
+    if (!text) {
+      ui.pushToast(t('pasteEmpty'));
+      return;
+    }
+    form.password = text;
+  } catch {
+    // If clipboard access is blocked, reveal the password and focus the field for manual paste.
+    showPassword.value = true;
+    await nextTick();
+    passwordInputRef.value?.focus();
+    ui.pushToast(t('pasteFailed'), 'error');
+  }
+}
 
 async function handleOAuthStart(): Promise<void> {
   if (form.provider !== 'gmail' && form.provider !== 'outlook') return;
@@ -253,9 +276,10 @@ async function handleSubmit(): Promise<void> {
           </div>
         </div>
 
-        <label class="account-field">
-          <span class="settings-label">{{ t('accountName') }}</span>
+        <div class="account-field">
+          <label for="acc-name-input" class="settings-label">{{ t('accountName') }}</label>
           <input
+            id="acc-name-input"
             ref="nameInputRef"
             v-model="form.account_name"
             type="text"
@@ -264,7 +288,7 @@ async function handleSubmit(): Promise<void> {
             spellcheck="false"
             autocomplete="off"
           />
-        </label>
+        </div>
 
         <div v-if="supportsOAuth" class="account-field">
           <button
@@ -278,30 +302,52 @@ async function handleSubmit(): Promise<void> {
         </div>
 
         <template v-if="supportsPassword">
-          <label class="account-field">
-            <span class="settings-label">{{ t('emailAddress') }}</span>
+          <div class="account-field">
+            <label for="acc-email-input" class="settings-label">{{ t('emailAddress') }}</label>
             <input
+              id="acc-email-input"
               v-model="form.email_address"
               type="email"
               class="mn-input mn-input-latin account-input"
               required
               autocomplete="email"
+              autocapitalize="off"
+              autocorrect="off"
               spellcheck="false"
             />
-          </label>
+          </div>
 
-          <label class="account-field">
-            <span class="settings-label">{{ t('passwordOrAuthCode') }}</span>
-            <input
-              v-model="form.password"
-              type="password"
-              class="mn-input mn-input-latin account-input"
-              :required="!isEdit"
-              autocomplete="new-password"
-              spellcheck="false"
-            />
+          <div class="account-field">
+            <label for="acc-password-input" class="settings-label">{{ t('passwordOrAuthCode') }}</label>
+            <div class="account-password-wrap">
+              <input
+                id="acc-password-input"
+                ref="passwordInputRef"
+                v-model="form.password"
+                :type="showPassword ? 'text' : 'password'"
+                class="mn-input mn-input-latin account-input"
+                :required="!isEdit"
+                autocomplete="off"
+                autocapitalize="off"
+                autocorrect="off"
+                spellcheck="false"
+              />
+              <div class="account-password-tools">
+                <button type="button" class="chip account-tool-btn" @click="pastePassword">
+                  {{ t('paste') }}
+                </button>
+                <button
+                  type="button"
+                  class="chip account-tool-btn"
+                  :class="{ 'is-active': showPassword }"
+                  @click="showPassword = !showPassword"
+                >
+                  {{ showPassword ? t('hidePassword') : t('showPassword') }}
+                </button>
+              </div>
+            </div>
             <span v-if="isEdit" class="account-field__hint">{{ t('passwordKeepBlankHint') }}</span>
-          </label>
+          </div>
         </template>
 
         <div v-if="isEdit" class="account-field">

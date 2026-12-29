@@ -1,7 +1,7 @@
 @font-face {
   font-family: "Oyun Qagan Tig";
   src: url("/fonts/OyunQaganTig.ttf") format("truetype");
-  font-weight: 400;
+  font-weight: 100 900;
   font-style: normal;
   font-display: swap;
 }
@@ -97,6 +97,7 @@ body,
   background: var(--app-bg);
   color: var(--app-text);
   font-family: var(--app-font-ui);
+  font-synthesis: none;
 }
 
 body {
@@ -127,6 +128,8 @@ textarea.mn-input {
   -webkit-writing-mode: vertical-lr !important;
   text-orientation: mixed;
   box-sizing: border-box;
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .mn-input.mn-input-latin {

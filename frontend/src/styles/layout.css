@@ -567,9 +567,18 @@ html[lang="en"] .auth-error {
 }
 
 .settings-label {
-  font-size: 14px;
-  font-weight: 600;
+  font-family: var(--app-font-mongol);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.5;
   color: var(--app-muted);
+}
+
+html[lang="en"] .settings-label {
+  font-family: var(--app-font-ui);
+  font-size: 13px;
+  font-weight: 600;
+  text-orientation: sideways;
 }
 
 .settings-input.mn-input {

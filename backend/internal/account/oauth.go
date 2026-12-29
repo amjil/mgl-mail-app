@@ -67,7 +67,7 @@ func (m *OAuthManager) specFor(provider string) (oauthProviderSpec, error) {
 			ClientSecret: m.cfg.GmailClientSecret,
 		}, nil
 	case "outlook":
-		// 与桌面端 Dart 一致：公开客户端 + PKCE，只要求 client_id。
+		// Match the desktop Dart client: public client + PKCE, client_id only.
 		if m.cfg.OutlookClientID == "" || m.cfg.CallbackURL == "" {
 			return oauthProviderSpec{}, ErrOAuthNotConfigured
 		}
@@ -159,7 +159,7 @@ func (m *OAuthManager) ExchangeCode(ctx context.Context, provider, code, verifie
 		return crypto.Credentials{}, "", err
 	}
 
-	// 与桌面端 Dart 一致：从 OIDC id_token 提取邮箱，不拿 Outlook access_token 去调 Graph UserInfo
+	// Match the desktop Dart client: read email from the OIDC id_token; do not call Graph UserInfo with the Outlook access_token.
 	email := emailFromIDToken(tok.IDToken)
 	if email == "" && spec.UserInfoURL != "" && !strings.EqualFold(strings.TrimSpace(provider), "outlook") {
 		email, err = m.fetchUserEmail(ctx, spec.UserInfoURL, tok.AccessToken)

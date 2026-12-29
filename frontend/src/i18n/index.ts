@@ -125,13 +125,18 @@ const MN = {
   editAccount: 'ᠬᠠᠶᠢᠭ ᠵᠠᠰᠠᠬᠤ',
   deleteAccount: 'ᠤᠰᠠᠳᠬᠠᠬᠤ',
   deleteAccountConfirmTitle: 'ᠬᠠᠶᠢᠭ ᠤᠰᠠᠳᠬᠠᠬᠤ ᠤᠤ?',
-  deleteAccountConfirmBody: 'ᠡᠨᠡ ᠬᠠᠶᠢᠭ ᠤᠨ ᠳᠣᠲᠣᠭᠠᠳᠤ ᠬᠠᠳᠠᠭᠠᠯᠠᠯᠲᠠ ᠪᠠ ᠨᠤᠭᠤᠴᠠ ᠲᠦᠯᠬᠢᠭᠦᠷ ᠤᠰᠠᠳᠬᠠᠭᠳᠠᠨ᠎ᠠ᠃',
+  deleteAccountConfirmBody: 'ᠡᠨᠡ ᠬᠠᠶᠢᠭ\u202Fᠤᠨ ᠳᠣᠲᠣᠭᠠᠳᠤ ᠬᠠᠳᠠᠭᠠᠯᠠᠯᠲᠠ ᠪᠠ ᠨᠢᠭᠤᠴᠠ ᠲᠦᠯᠬᠢᠭᠦᠷ ᠤᠰᠠᠳᠬᠠᠭᠳᠠᠨ᠎ᠠ᠃',
   provider: 'ᠦᠢᠯᠡᠴᠢᠯᠡᠭᠦᠷ',
-  accountName: 'ᠬᠠᠶᠢᠭ ᠤᠨ ᠨᠡᠷ᠎ᠡ',
-  emailAddress: 'ᠢᠮᠡᠢᠯ ᠬᠠᠶᠢᠭ',
-  username: 'ᠬᠡᠷᠡᠭᠯᠡᠭᠴᠢ ᠶᠢᠨ ᠨᠡᠷ᠎ᠡ',
-  passwordOrAuthCode: 'ᠨᠤᠭᠤᠴᠠ ᠦᠭᠡ / ᠡᠷᠬᠡ ᠶᠢᠨ ᠺᠣᠳ',
+  accountName: 'ᠬᠠᠶᠢᠭ\u202Fᠤᠨ ᠨᠡᠷ᠎ᠡ',
+  emailAddress: 'ᠢᠮᠡᠶᠢᠯ ᠬᠠᠶᠢᠭ',
+  username: 'ᠬᠡᠷᠡᠭᠯᠡᠭᠴᠢ\u202Fᠶᠢᠨ ᠨᠡᠷ᠎ᠡ',
+  passwordOrAuthCode: 'ᠨᠢᠭᠤᠴᠠ ᠦᠭᠡ · ᠡᠷᠬᠡ\u202Fᠶᠢᠨ ᠺᠣᠳ',
   passwordKeepBlankHint: 'ᠥᠭᠡᠷᠡᠴᠢᠯᠡᠬᠦ ᠦᠭᠡᠢ ᠪᠣᠯ ᠬᠣᠭᠣᠰᠣᠨ ᠦᠯᠡᠳᠡᠭᠡᠨ᠎ᠡ ᠦᠦ',
+  paste: 'ᠨᠠᠭᠠᠬᠤ',
+  pasteEmpty: 'ᠬᠠᠶᠢᠴᠢᠯᠠᠭᠤᠷ ᠬᠣᠭᠣᠰᠣᠨ ᠪᠠᠶᠢᠨ᠎ᠠ',
+  pasteFailed: 'ᠨᠠᠭᠠᠵᠤ ᠴᠢᠳᠠᠭᠰᠠᠨ ᠦᠭᠡᠢ — ᠨᠢᠭᠤᠴᠠ ᠦᠭᠡ ᠶᠢ ᠬᠠᠷᠠᠭᠤᠯᠵᠤ ᠨᠠᠭᠠᠨ᠎ᠠ ᠦᠦ',
+  showPassword: 'ᠬᠠᠷᠠᠬᠤ',
+  hidePassword: 'ᠨᠢᠭᠤᠬᠤ',
   statusLabel: 'ᠲᠥᠯᠥᠪ',
   advancedSettings: 'ᠨᠠᠷᠢᠨ ᠲᠣᠬᠢᠷᠠᠭᠤᠯᠤᠯᠲᠠ',
   imapHost: 'IMAP ᠬᠣᠰᠲ',
@@ -139,7 +144,7 @@ const MN = {
   smtpHost: 'SMTP ᠬᠣᠰᠲ',
   smtpPort: 'SMTP ᠫᠣᠷᠲ',
   tlsMode: 'TLS ᠬᠡᠯᠪᠡᠷᠢ',
-  autoSavesSent: 'ᠢᠯᠡᠭᠡᠭᠰᠡᠨ ᠬᠠᠪᠲᠠᠰᠤ ᠳᠤ ᠠᠸᠲᠣ ᠬᠠᠳᠠᠭᠠᠯᠠᠨ᠎ᠠ',
+  autoSavesSent: 'ᠢᠯᠡᠭᠡᠭᠰᠡᠨ ᠬᠠᠪᠲᠠᠰᠤ\u202Fᠳᠤ ᠠᠸᠲᠣ ᠬᠠᠳᠠᠭᠠᠯᠠᠨ᠎ᠠ',
   requireImapId: 'IMAP ID ᠢᠯᠡᠭᠡᠬᠦ (163 / 126)',
   skipProbe: 'ᠬᠣᠯᠪᠣᠯᠲᠠ ᠰᠢᠯᠭᠠᠬᠤ ᠦᠭᠡᠢ ᠬᠠᠳᠠᠭᠠᠯᠠᠬᠤ',
   oauthBindBtn: 'OAuth 2.0 ᠬᠣᠯᠪᠣᠬᠤ',
@@ -299,6 +304,11 @@ const EN: Record<keyof typeof MN, string> = {
   username: 'Username',
   passwordOrAuthCode: 'Password / App password',
   passwordKeepBlankHint: 'Leave blank to keep the existing password',
+  paste: 'Paste',
+  pasteEmpty: 'Clipboard is empty',
+  pasteFailed: 'Clipboard access blocked — tap Show to paste manually',
+  showPassword: 'Show',
+  hidePassword: 'Hide',
   statusLabel: 'Status',
   advancedSettings: 'Advanced server settings',
   imapHost: 'IMAP host',
@@ -352,7 +362,7 @@ function readInitialLocale(): Locale {
 export const currentLocale = ref<Locale>(readInitialLocale());
 
 export function applyLocaleToDocument(loc: Locale = currentLocale.value): void {
-  document.documentElement.lang = loc;
+  document.documentElement.lang = loc === 'mn' ? 'mn-Mong' : 'en';
 }
 
 export function setLocale(loc: Locale): void {

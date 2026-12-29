@@ -355,7 +355,7 @@ export const useMailStore = defineStore('mail', () => {
         await clearFolderCache(accId, folder);
         if (!silent) ui.pushToast(t('uidValidityReset'));
       } else if (res.reconciled && res.reconcile_from_uid) {
-        // 清理在其他客户端已删除或移走的邮件
+        // Drop messages deleted or moved away in other clients.
         const alive = new Set<number>(res.existing_uids || []);
         for (const nm of res.new_messages) alive.add(nm.uid);
         const staleKeys = messages.value

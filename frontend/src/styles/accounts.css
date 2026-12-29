@@ -267,3 +267,21 @@
 .probe-ms {
   color: var(--app-muted);
 }
+
+.account-password-wrap {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.account-password-tools {
+  display: flex;
+  flex-direction: row;
+  gap: 0.35rem;
+}
+
+.account-tool-btn {
+  padding: 0.45rem 0.32rem;
+  font-size: 13.5px;
+}

@@ -344,7 +344,7 @@ func (s *Service) SyncFolder(
 			return nil
 		}
 
-		// 增量拉取新增邮件头（UID > prevState.LastUID）
+		// Incrementally fetch new headers (UID > prevState.LastUID).
 		maxUID := prevState.LastUID
 		needFetchNew := sel.UIDNext == 0 || uint32(sel.UIDNext) > prevState.LastUID+1
 		if needFetchNew {
@@ -368,7 +368,7 @@ func (s *Service) SyncFolder(
 		}
 		res.LastUID = maxUID
 
-		// 远端删信对齐：仅查询客户端缓存窗口 [minCachedUID, *] 内的存活 UID，避免拉取全邮箱
+		// Align remote deletions: query surviving UIDs only in the client cache window [minCachedUID, *], instead of the whole mailbox.
 		if minCachedUID > 0 {
 			var recRange goimap.UIDSet
 			recRange.AddRange(goimap.UID(minCachedUID), 0)
@@ -379,7 +379,7 @@ func (s *Service) SyncFolder(
 			}
 		}
 
-		// Flags 同步
+		// Sync flags.
 		if hasCondStore && prevState.HighestModSeq > 0 && sel.HighestModSeq > prevState.HighestModSeq {
 			var rangeSet goimap.UIDSet
 			rangeSet.AddRange(1, goimap.UID(prevState.LastUID))
@@ -1045,7 +1045,7 @@ func (s *Service) SearchMessages(
 
 		sd, err := c.UIDSearch(criteria, nil).Wait()
 		if err != nil && query != "" {
-			// 部分邮局不支持带非 ASCII 的 TEXT 搜索，自动降级为 Subject 头匹配
+			// Some servers reject TEXT search with non-ASCII; fall back to Subject header matching.
 			fallback := &goimap.SearchCriteria{
 				Flag:    criteria.Flag,
 				NotFlag: criteria.NotFlag,
