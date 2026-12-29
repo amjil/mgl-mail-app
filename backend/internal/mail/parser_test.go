@@ -105,3 +105,19 @@ func TestParseMessage_MultipartWithInlineAndAttachment(t *testing.T) {
 		t.Fatalf("unexpected attachments: %+v", parsed.Attachments)
 	}
 }
+
+func TestMakeSnippet_StripsMSOCommentsAndXML(t *testing.T) {
+	raw := `<!--[if gte mso 9]><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml><![endif]--><p>十二月 28 过去数年</p>`
+	got := MakeSnippet("", raw, 80)
+	if got != "十二月 28 过去数年" {
+		t.Fatalf("got %q, want 十二月 28 过去数年", got)
+	}
+}
+
+func TestMakeSnippet_StripsMatchingNonContentBlocks(t *testing.T) {
+	raw := `<html><head><title>Subject</title>hidden</head><body><header>Hello</header><xml>96</xml><noscript>no</noscript><style>p{}</style><p>World</p></body></html>`
+	got := MakeSnippet("", raw, 80)
+	if got != "Hello World" {
+		t.Fatalf("got %q, want Hello World", got)
+	}
+}

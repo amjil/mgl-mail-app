@@ -16,14 +16,92 @@ export interface SanitizedMailHtml {
   preferVertical: boolean;
 }
 
+const NAMED_COLORS: Record<string, [number, number, number]> = {
+  black: [0, 0, 0],
+  dimgray: [105, 105, 105],
+  dimgrey: [105, 105, 105],
+  gray: [128, 128, 128],
+  grey: [128, 128, 128],
+  darkslategray: [47, 79, 79],
+  navy: [0, 0, 128],
+  midnightblue: [25, 25, 112],
+  white: [255, 255, 255],
+  whitesmoke: [245, 245, 245],
+};
+
+function parseRgb(raw: string): [number, number, number] | null {
+  const s = raw.trim().toLowerCase().replace(/\s*!\s*important$/i, '');
+  if (Object.prototype.hasOwnProperty.call(NAMED_COLORS, s)) return NAMED_COLORS[s];
+  const hex = s.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (hex) {
+    const h = hex[1];
+    if (h.length === 3) {
+      return [
+        parseInt(h[0] + h[0], 16),
+        parseInt(h[1] + h[1], 16),
+        parseInt(h[2] + h[2], 16),
+      ];
+    }
+    return [
+      parseInt(h.slice(0, 2), 16),
+      parseInt(h.slice(2, 4), 16),
+      parseInt(h.slice(4, 6), 16),
+    ];
+  }
+  const rgb = s.match(/^rgba?\(\s*(\d+)\s*[, ]\s*(\d+)\s*[, ]\s*(\d+)/);
+  if (rgb) {
+    return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])];
+  }
+  return null;
+}
+
+function colorLuminance(raw: string): number | null {
+  const rgb = parseRgb(raw);
+  if (!rgb) return null;
+  return (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255;
+}
+
+function backgroundLuminance(el: Element): number | null {
+  let lum: number | null = null;
+  const style = el.getAttribute('style') || '';
+  for (const decl of style.split(';')) {
+    const m = decl.match(/^\s*background(?:-color)?\s*:\s*(.+)$/i);
+    // Declarations carrying url() are stripped below, so they never paint.
+    if (!m || m[1].toLowerCase().includes('url(')) continue;
+    const tokens = m[1].replace(/!\s*important\s*$/i, '').match(/rgba?\([^)]*\)|[^\s]+/gi) || [];
+    for (const token of tokens) {
+      if (/^rgba\([^)]*[,/]\s*0(?:\.0*)?\s*\)$/i.test(token)) continue;
+      const next = colorLuminance(token);
+      if (next !== null) {
+        lum = next;
+        break;
+      }
+    }
+  }
+  if (lum !== null) return lum;
+  const bgAttr = el.getAttribute('bgcolor');
+  return bgAttr ? colorLuminance(bgAttr) : null;
+}
+
+function hasLightBackground(el: Element): boolean {
+  let cur: Element | null = el;
+  while (cur) {
+    const lum = backgroundLuminance(cur);
+    if (lum !== null) return lum >= 0.6;
+    cur = cur.parentElement;
+  }
+  return false;
+}
+
 export function sanitizeMailHtml(
   rawHtml: string,
   opts: {
     allowRemoteImages?: boolean;
     cidUrlMap?: Record<string, string>;
+    dark?: boolean;
   } = {},
 ): SanitizedMailHtml {
-  const { allowRemoteImages = false, cidUrlMap = {} } = opts;
+  const { allowRemoteImages = false, cidUrlMap = {}, dark = false } = opts;
 
   const clean = DOMPurify.sanitize(rawHtml, {
     USE_PROFILES: { html: true },
@@ -83,9 +161,18 @@ export function sanitizeMailHtml(
     }
   });
 
-  // Strip inline CSS that could track via background images or escape layout bounds.
-  tpl.content.querySelectorAll<HTMLElement>('[style]').forEach((el) => {
+  // Strip inline CSS that could track via background images, escape layout bounds,
+  // or render dark text invisibly against a dark reader surface.
+  tpl.content.querySelectorAll<HTMLElement>('[style], [color]').forEach((el) => {
+    const onLightBg = dark ? hasLightBackground(el) : true;
+
+    if (dark && !onLightBg && el.hasAttribute('color')) {
+      const lum = colorLuminance(el.getAttribute('color') || '');
+      if (lum !== null && lum < 0.48) el.removeAttribute('color');
+    }
+
     const rawStyle = el.getAttribute('style') || '';
+    if (!rawStyle) return;
     const safeStyle = rawStyle
       .split(';')
       .map((s) => s.trim())
@@ -96,6 +183,11 @@ export function sanitizeMailHtml(
           return false;
         }
         if (/^position\s*:\s*(?:fixed|absolute|sticky)/i.test(lower)) return false;
+        if (dark && !onLightBg && /^color\s*:/i.test(lower)) {
+          const val = decl.slice(decl.indexOf(':') + 1);
+          const lum = colorLuminance(val);
+          if (lum !== null && lum < 0.48) return false;
+        }
         return true;
       })
       .join('; ');

@@ -56,6 +56,7 @@ const sanitized = computed(() => {
   return sanitizeMailHtml(body.value.htmlBody, {
     allowRemoteImages: allowRemoteImages.value,
     cidUrlMap: cidUrls.value,
+    dark: ui.isDark,
   });
 });
 

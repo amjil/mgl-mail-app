@@ -2,7 +2,6 @@ package account
 
 import (
 	"context"
-	"crypto/tls"
 	"errors"
 	"fmt"
 	"net"
@@ -62,10 +61,7 @@ func (p *Prober) TestIMAP(ctx context.Context, acc *Account, creds crypto.Creden
 		err  error
 	)
 
-	tlsCfg := &tls.Config{
-		ServerName: acc.IMAPHost,
-		MinVersion: tls.VersionTLS12,
-	}
+	tlsCfg := security.MailTLSConfig(acc.IMAPHost)
 
 	switch acc.IMAPTLSMode {
 	case "ssl":
@@ -134,10 +130,7 @@ func (p *Prober) TestSMTP(ctx context.Context, acc *Account, creds crypto.Creden
 		err  error
 	)
 
-	tlsCfg := &tls.Config{
-		ServerName: acc.SMTPHost,
-		MinVersion: tls.VersionTLS12,
-	}
+	tlsCfg := security.MailTLSConfig(acc.SMTPHost)
 
 	switch acc.SMTPTLSMode {
 	case "ssl":

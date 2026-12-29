@@ -2,7 +2,6 @@ package imap
 
 import (
 	"context"
-	"crypto/tls"
 	"errors"
 	"fmt"
 	"net"
@@ -269,10 +268,7 @@ func (p *Pool) dialAndAuth(ctx context.Context, acc *account.Account, creds cryp
 		err  error
 	)
 
-	tlsCfg := &tls.Config{
-		ServerName: acc.IMAPHost,
-		MinVersion: tls.VersionTLS12,
-	}
+	tlsCfg := security.MailTLSConfig(acc.IMAPHost)
 
 	switch acc.IMAPTLSMode {
 	case "ssl":

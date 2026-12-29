@@ -140,10 +140,7 @@ func (d *SafeDialer) DialTLSContext(ctx context.Context, host string, port int, 
 	if err != nil {
 		return nil, err
 	}
-	tlsConn := tls.Client(conn, &tls.Config{
-		ServerName: strings.TrimSpace(host),
-		MinVersion: tls.VersionTLS12,
-	})
+	tlsConn := tls.Client(conn, MailTLSConfig(host))
 	if err := tlsConn.HandshakeContext(ctx); err != nil {
 		_ = conn.Close()
 		return nil, err

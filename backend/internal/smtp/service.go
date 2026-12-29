@@ -2,7 +2,6 @@ package smtp
 
 import (
 	"context"
-	"crypto/tls"
 	"errors"
 	"fmt"
 	"net"
@@ -125,10 +124,7 @@ func (s *Service) deliverSMTP(
 		conn net.Conn
 		err  error
 	)
-	tlsCfg := &tls.Config{
-		ServerName: acc.SMTPHost,
-		MinVersion: tls.VersionTLS12,
-	}
+	tlsCfg := security.MailTLSConfig(acc.SMTPHost)
 
 	switch acc.SMTPTLSMode {
 	case "ssl":

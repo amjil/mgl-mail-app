@@ -101,9 +101,20 @@ func ContentDispositionAttachment(filename string) string {
 }
 
 var (
-	styleScriptRe = regexp.MustCompile(`(?is)<(script|style|head)[^>]*>.*?</(script|style|head)>`)
+	htmlCommentRe = regexp.MustCompile(`(?s)<!--.*?-->`)
+	styleScriptRe = nonContentBlockRe("script", "style", "head", "title", "xml", "noscript")
 	htmlTagRe     = regexp.MustCompile(`(?s)<[^>]+>`)
 )
+
+// nonContentBlockRe matches each block against its own closing tag, so a nested
+// <title> does not end a <head> early and <header> is not mistaken for <head>.
+func nonContentBlockRe(tags ...string) *regexp.Regexp {
+	parts := make([]string, 0, len(tags))
+	for _, tag := range tags {
+		parts = append(parts, fmt.Sprintf(`<%s(?:\s[^>]*)?>.*?</%s\s*>`, tag, tag))
+	}
+	return regexp.MustCompile(`(?is)` + strings.Join(parts, "|"))
+}
 
 // MakeSnippet extracts a single-line preview from plain text or HTML, capped at maxRunes.
 func MakeSnippet(textBody, htmlBody string, maxRunes int) string {
@@ -112,7 +123,8 @@ func MakeSnippet(textBody, htmlBody string, maxRunes int) string {
 	}
 	src := strings.TrimSpace(textBody)
 	if src == "" && strings.TrimSpace(htmlBody) != "" {
-		stripped := styleScriptRe.ReplaceAllString(htmlBody, " ")
+		stripped := htmlCommentRe.ReplaceAllString(htmlBody, " ")
+		stripped = styleScriptRe.ReplaceAllString(stripped, " ")
 		stripped = htmlTagRe.ReplaceAllString(stripped, " ")
 		src = html.UnescapeString(stripped)
 	}
