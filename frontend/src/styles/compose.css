@@ -1,0 +1,434 @@
+/* ---------- Compose Modal ---------- */
+.compose-backdrop {
+  position: fixed;
+  inset: 0;
+  bottom: calc(var(--app-ime-kb, 0px) + var(--app-ime-cand, 0px));
+  z-index: 46;
+  display: grid;
+  place-items: center;
+  padding: 0.85rem;
+  background: var(--app-backdrop);
+  backdrop-filter: blur(4px);
+}
+
+.compose-modal {
+  width: min(68rem, calc(100vw - 1.7rem));
+  height: min(50rem, calc(var(--app-vh, 100dvh) - var(--app-ime-kb, 0px) - 1.7rem));
+  display: flex;
+  flex-direction: column;
+  border-radius: 1rem;
+  border: 1px solid var(--app-line-strong);
+  background: var(--app-bg-2);
+  box-shadow: var(--app-shadow);
+  overflow: hidden;
+}
+
+.compose-modal__bar {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.6rem 0.85rem;
+  border-bottom: 1px solid var(--app-line);
+  background: color-mix(in srgb, var(--app-bg) 68%, var(--app-bg-2));
+}
+
+.compose-modal__bar .btn {
+  writing-mode: horizontal-tb;
+  padding: 0.42rem 0.72rem;
+  font-size: 13px;
+}
+
+.compose-bar-spacer {
+  flex: 1 1 auto;
+}
+
+.compose-saved-hint {
+  font-size: 12px;
+  color: var(--app-muted);
+}
+
+/* Unknown delivery warning */
+.compose-unknown-banner {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0.9rem;
+  background: var(--app-danger-soft);
+  border-bottom: 1px solid color-mix(in srgb, var(--app-danger) 40%, transparent);
+  font-size: 13px;
+}
+
+.compose-unknown-banner__text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  color: var(--app-danger);
+}
+
+.compose-unknown-banner .btn {
+  writing-mode: horizontal-tb;
+  padding: 0.4rem 0.75rem;
+  font-size: 12.5px;
+}
+
+/* Drafts bar */
+.compose-drafts-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.85rem;
+  border-bottom: 1px solid var(--app-line);
+  background: color-mix(in srgb, var(--app-bg-3) 40%, transparent);
+  overflow-x: auto;
+}
+
+.draft-chip {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.65rem;
+  border-radius: 0.6rem;
+  border: 1px solid var(--app-line-strong);
+  background: var(--app-bg-2);
+  color: var(--app-text);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.draft-chip.is-active {
+  border-color: var(--app-accent);
+  background: var(--app-accent-soft);
+  color: var(--app-accent);
+}
+
+.draft-chip__to {
+  font-size: 11px;
+  color: var(--app-muted);
+}
+
+/* Recipient & Subject Rows */
+.compose-headers {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  border-bottom: 1px solid var(--app-line);
+}
+
+.compose-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.42rem 0.85rem;
+  border-bottom: 1px solid var(--app-line);
+}
+
+.compose-row:last-child {
+  border-bottom: 0;
+}
+
+.compose-row__lbl {
+  flex: 0 0 auto;
+  min-width: 3.6rem;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--app-muted);
+}
+
+.compose-select {
+  flex: 1 1 auto;
+  border: 1px solid var(--app-line);
+  border-radius: 0.5rem;
+  background: var(--app-bg);
+  color: var(--app-text);
+  padding: 0.35rem 0.55rem;
+  font-size: 13px;
+}
+
+.recipient-chips {
+  flex: 1 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.rcpt-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  background: var(--app-accent-soft);
+  color: var(--app-accent);
+  font-size: 12.5px;
+}
+
+.rcpt-chip__x {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 0 0.15rem;
+  font-weight: 700;
+}
+
+.rcpt-input,
+.compose-subject-input {
+  flex: 1 1 8rem;
+  min-width: 6rem;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--app-text);
+  font-size: 14px;
+  padding: 0.25rem 0.2rem;
+}
+
+.compose-subject-input {
+  font-weight: 600;
+}
+
+.compose-cc-toggle {
+  writing-mode: horizontal-tb;
+  padding: 0.25rem 0.5rem !important;
+  font-size: 11.5px !important;
+}
+
+/* mongolian-editor Light-Blue / Dark Theme & Left-Rail Vertical Toolbar */
+.compose-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+}
+
+.composer-editor-wrap,
+.composer-editor-host {
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.composer-editor-host .mgl-editor-scope {
+  --border-color: var(--app-line);
+  --bg-color: transparent;
+  --accent: var(--app-accent);
+  --callout-bg: var(--app-accent-soft);
+  --callout-border: color-mix(in srgb, var(--app-accent) 40%, transparent);
+  --editor-padding: 1rem 1.25rem;
+  --block-gap: 0.55rem;
+  --editor-font-size: calc(19px * var(--app-font-scale, 1));
+  --editor-line-height: 1.82;
+  height: 100%;
+  color: var(--app-text);
+}
+
+.composer-editor-host .mgl-editor-scope .editor-container {
+  max-width: none;
+  height: 100%;
+  display: flex;
+  flex-direction: row;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--app-bg-2);
+}
+
+.composer-editor-host .mgl-editor-scope .toolbar {
+  flex: 0 0 2.5rem;
+  width: 2.5rem;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.45rem 0.1rem;
+  border-bottom: 0;
+  border-right: 1px solid var(--app-line);
+  background: color-mix(in srgb, var(--app-bg) 70%, var(--app-bg-2));
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.composer-editor-host .mgl-editor-scope .toolbar-group {
+  flex-direction: column;
+  width: 100%;
+}
+
+.composer-editor-host .mgl-editor-scope .toolbar-sep {
+  width: 1.4rem;
+  height: 1px;
+  background: var(--app-line-strong);
+  margin: 0.2rem 0;
+}
+
+.composer-editor-host .mgl-editor-scope .toolbar button {
+  writing-mode: vertical-lr;
+  width: 100%;
+  min-height: auto;
+  padding: 0.45rem 0.08rem;
+  background: transparent;
+  border-color: transparent;
+  color: var(--app-muted);
+  font-size: 12px;
+}
+
+.composer-editor-host .mgl-editor-scope .toolbar button:hover,
+.composer-editor-host .mgl-editor-scope .toolbar button.active {
+  background: var(--app-accent-soft);
+  border-color: var(--app-accent);
+  color: var(--app-accent);
+}
+
+.composer-editor-host .mgl-editor-scope .editor-content {
+  font-family: var(--app-font-mongol);
+  color: var(--app-text);
+  background: transparent;
+  text-underline-position: under right;
+}
+
+.composer-editor-host .mgl-editor-scope .editor-content blockquote {
+  border-top: 0;
+  border-left: 3px solid var(--app-accent);
+  background: var(--app-accent-soft);
+  padding: 0.5rem 0.65rem;
+  border-radius: 0 0.5rem 0.5rem 0;
+  color: var(--app-muted);
+}
+
+.composer-subdialog-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: var(--app-backdrop);
+}
+
+.mail-confirm-card {
+  writing-mode: vertical-lr;
+  -webkit-writing-mode: vertical-lr;
+  text-orientation: mixed;
+  font-family: var(--app-font-mongol);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  max-inline-size: min(72vh, 28rem);
+  padding: 1rem 0.9rem;
+  border-radius: 0.9rem;
+  border: 1px solid var(--app-line-strong);
+  background: var(--app-surface-elevated);
+  box-shadow: var(--app-shadow);
+}
+
+.mail-confirm-card__title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.mail-confirm-card__actions {
+  display: flex;
+  flex-direction: row;
+  gap: 0.45rem;
+}
+
+.account-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+}
+
+.account-input.mn-input {
+  block-size: 2.4rem;
+  inline-size: clamp(8rem, 34vh, 16rem);
+  padding: 0.45rem;
+  border: 1px solid var(--app-line-strong);
+  border-radius: 0.55rem;
+  background: var(--app-bg);
+  color: var(--app-text);
+  font-size: 14px;
+}
+
+.compose-attachments {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0.55rem 0.85rem;
+  border-top: 1px solid var(--app-line);
+  background: color-mix(in srgb, var(--app-bg) 60%, var(--app-bg-2));
+}
+
+/* ---------- PWA Banner ---------- */
+.pwa-banner {
+  position: fixed;
+  left: calc(var(--app-rail-w) + 1rem);
+  bottom: calc(1rem + var(--app-ime-kb, 0px));
+  z-index: 54;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.5rem 0.85rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--app-line-strong);
+  background: var(--app-surface-elevated);
+  color: var(--app-text);
+  box-shadow: var(--app-shadow);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pwa-banner.is-offline {
+  background: #8a3a22;
+  border-color: transparent;
+  color: #fff;
+}
+
+.pwa-banner__actions {
+  display: inline-flex;
+  gap: 0.35rem;
+}
+
+.pwa-banner__btn {
+  padding: 0.25rem 0.6rem;
+  border-radius: 0.45rem;
+  border: 1px solid var(--app-line-strong);
+  background: var(--app-bg-2);
+  color: var(--app-text);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.pwa-banner__btn.is-primary {
+  background: var(--app-accent);
+  border-color: transparent;
+  color: var(--app-on-accent);
+}
+
+@media (max-width: 960px) {
+  .compose-backdrop {
+    padding: 0;
+  }
+
+  .compose-modal {
+    width: 100vw;
+    height: calc(var(--app-vh, 100dvh) - var(--app-ime-kb, 0px));
+    border-radius: 0;
+    border: 0;
+  }
+
+  .pwa-banner {
+    left: 0.75rem;
+    right: 0.75rem;
+    justify-content: space-between;
+  }
+}

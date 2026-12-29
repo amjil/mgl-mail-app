@@ -1,0 +1,135 @@
+@font-face {
+  font-family: "Oyun Qagan Tig";
+  src: url("/fonts/OyunQaganTig.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --app-font-mongol: "Oyun Qagan Tig", "Mongol Fallback", "Noto Sans Mongolian", "Mongolian Baiti", serif;
+  --app-font-ui: "IBM Plex Sans", "Source Sans 3", "Noto Sans", ui-sans-serif, system-ui, sans-serif;
+
+  /* Light-blue palette aligned with Xamt / Zuno / Notes */
+  --app-bg: #edf4fb;
+  --app-bg-2: #f8fbff;
+  --app-bg-3: #dce9f7;
+  --app-surface-elevated: rgba(248, 251, 255, 0.94);
+
+  --app-line: rgba(34, 82, 134, 0.14);
+  --app-line-strong: rgba(34, 82, 134, 0.28);
+
+  --app-text: #142233;
+  --app-muted: #526982;
+
+  --app-accent: #256fb8;
+  --app-on-accent: #ffffff;
+  --app-accent-2: #1e8296;
+  --app-accent-soft: rgba(37, 111, 184, 0.12);
+  --app-danger: #c9414a;
+  --app-danger-soft: rgba(201, 65, 74, 0.12);
+  --app-backdrop: rgba(16, 32, 52, 0.34);
+  --app-shadow: 0 16px 40px -6px rgba(20, 50, 86, 0.14), 0 4px 12px -2px rgba(20, 50, 86, 0.06);
+  --app-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --app-radius: 0.9rem;
+  --app-rail-w: 3.5rem;
+  --app-ime-kb: 0px;
+  --app-ime-cand: 0px;
+  --app-vh: var(--mn-vh, 100dvh);
+  --app-font-scale: 1;
+
+  /* Bridge -> mgl-common-ui & mgl-web-ime */
+  --mn-font-script: var(--app-font-mongol);
+  --mn-font-ui: var(--app-font-ui);
+  --mn-bg: var(--app-bg);
+  --mn-surface: var(--app-bg-2);
+  --mn-line: var(--app-line);
+  --mn-line-strong: var(--app-line-strong);
+  --mn-text: var(--app-text);
+  --mn-muted: var(--app-muted);
+  --mn-accent: var(--app-accent);
+  --mn-accent-deep: var(--app-accent-2);
+  --mn-radius: var(--app-radius);
+  --mn-rail: var(--app-rail-w);
+  --mn-field-extent: clamp(7rem, calc(var(--app-vh) - var(--app-ime-kb) - 11rem), 16rem);
+  --mgl-ime-font: var(--app-font-mongol);
+
+  --z-drawer-backdrop: 25;
+  --z-drawer: 30;
+  --z-menu: 40;
+  --z-toast: 55;
+
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --app-bg: #0e1621;
+  --app-bg-2: #152030;
+  --app-bg-3: #1f2f44;
+  --app-surface-elevated: rgba(21, 32, 48, 0.95);
+
+  --app-line: rgba(148, 194, 240, 0.14);
+  --app-line-strong: rgba(148, 194, 240, 0.28);
+
+  --app-text: #e8f1fb;
+  --app-muted: #8ea6c2;
+
+  --app-accent: #60b0ff;
+  --app-on-accent: #081422;
+  --app-accent-2: #4ec5d4;
+  --app-accent-soft: rgba(96, 176, 255, 0.16);
+  --app-danger: #f06870;
+  --app-danger-soft: rgba(240, 104, 112, 0.16);
+  --app-backdrop: rgba(6, 11, 18, 0.64);
+  --app-shadow: 0 20px 48px rgba(0, 0, 0, 0.56), 0 4px 14px rgba(0, 0, 0, 0.36);
+
+  color-scheme: dark;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--app-bg);
+  color: var(--app-text);
+  font-family: var(--app-font-ui);
+}
+
+body {
+  background:
+    radial-gradient(64rem 42rem at 8% -12%, rgba(56, 146, 224, 0.13) 0%, transparent 62%),
+    radial-gradient(54rem 38rem at 108% 112%, rgba(36, 168, 190, 0.10) 0%, transparent 58%),
+    var(--app-bg);
+}
+
+#app {
+  font-size: calc(16px * var(--app-font-scale));
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+.mn-input,
+input.mn-input,
+textarea.mn-input {
+  writing-mode: vertical-lr !important;
+  -webkit-writing-mode: vertical-lr !important;
+  text-orientation: mixed;
+  box-sizing: border-box;
+}
+
+.mn-input.mn-input-latin {
+  text-orientation: sideways;
+  font-family: var(--app-font-ui);
+}
