@@ -723,6 +723,10 @@
     border-right: 0;
   }
 
+  .mail-search-input.mn-input {
+    inline-size: clamp(5.5rem, 16vh, 9rem);
+  }
+
   .mail-reader-pane {
     display: none;
   }
@@ -774,9 +778,14 @@
   display: none;
 }
 
+.mail-list-pane__bar > * {
+  flex-shrink: 0;
+}
+
 .mail-filter-chips {
   display: flex;
   flex-direction: row;
+  flex-shrink: 0;
   gap: 0.3rem;
 }
 

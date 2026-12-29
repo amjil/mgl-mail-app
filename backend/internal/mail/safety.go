@@ -101,9 +101,10 @@ func ContentDispositionAttachment(filename string) string {
 }
 
 var (
-	htmlCommentRe = regexp.MustCompile(`(?s)<!--.*?-->`)
-	styleScriptRe = nonContentBlockRe("script", "style", "head", "title", "xml", "noscript")
-	htmlTagRe     = regexp.MustCompile(`(?s)<[^>]+>`)
+	htmlCommentRe     = regexp.MustCompile(`(?s)<!--.*?-->`)
+	danglingCommentRe = regexp.MustCompile(`(?i)<!\[[^\]]*\]>|<!--|-->`)
+	styleScriptRe     = nonContentBlockRe("script", "style", "head", "title", "xml", "noscript")
+	htmlTagRe         = regexp.MustCompile(`(?s)<[^>]+>`)
 )
 
 // nonContentBlockRe matches each block against its own closing tag, so a nested
@@ -126,6 +127,7 @@ func MakeSnippet(textBody, htmlBody string, maxRunes int) string {
 		stripped := htmlCommentRe.ReplaceAllString(htmlBody, " ")
 		stripped = styleScriptRe.ReplaceAllString(stripped, " ")
 		stripped = htmlTagRe.ReplaceAllString(stripped, " ")
+		stripped = danglingCommentRe.ReplaceAllString(stripped, " ")
 		src = html.UnescapeString(stripped)
 	}
 	if src == "" {

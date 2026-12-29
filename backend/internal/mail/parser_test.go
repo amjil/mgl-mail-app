@@ -114,6 +114,14 @@ func TestMakeSnippet_StripsMSOCommentsAndXML(t *testing.T) {
 	}
 }
 
+func TestMakeSnippet_StripsDanglingCommentFragments(t *testing.T) {
+	raw := `<!--[if gte mso 9]><xml><o:PixelsPerInch>96</o:PixelsPerInch></xml><![endif]-->-->--><p>Hello</p><!--`
+	got := MakeSnippet("", raw, 80)
+	if got != "Hello" {
+		t.Fatalf("got %q, want Hello", got)
+	}
+}
+
 func TestMakeSnippet_StripsMatchingNonContentBlocks(t *testing.T) {
 	raw := `<html><head><title>Subject</title>hidden</head><body><header>Hello</header><xml>96</xml><noscript>no</noscript><style>p{}</style><p>World</p></body></html>`
 	got := MakeSnippet("", raw, 80)

@@ -668,11 +668,11 @@ export const useMailStore = defineStore('mail', () => {
             await db.attachments.where('messageKey').anyOf(dropKeys).delete();
           });
         }
-        messages.value = messages.value.filter((m) => !uidSet.has(m.uid));
-        serverSearchResults.value = serverSearchResults.value.filter((m) => !uidSet.has(m.uid));
         if (selectedMessage.value && uidSet.has(selectedMessage.value.uid)) {
           closeMessage();
         }
+        messages.value = messages.value.filter((m) => !uidSet.has(m.uid));
+        serverSearchResults.value = serverSearchResults.value.filter((m) => !uidSet.has(m.uid));
       } else {
         const applyFlags = (list: CachedMessage[]) => {
           for (const m of list) {

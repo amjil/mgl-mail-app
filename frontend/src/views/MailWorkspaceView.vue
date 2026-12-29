@@ -5,7 +5,7 @@ import type { FolderInfo } from '@/api/mail';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import MailReader from '@/components/MailReader.vue';
 import { t, type MessageKey } from '@/i18n';
-import { attachFieldIme } from '@/ime';
+import { attachFieldIme, dismissOwnedIme } from '@/ime';
 import { useAccountsStore } from '@/stores/accounts';
 import { useComposeStore } from '@/stores/compose';
 import {
@@ -120,6 +120,8 @@ function handleComposeAction(mode: 'reply' | 'replyAll' | 'forward'): void {
 function onSearchKeyDown(e: KeyboardEvent): void {
   if (e.key === 'Enter') {
     e.preventDefault();
+    dismissOwnedIme();
+    (e.target as HTMLElement | null)?.blur();
     void mail.runServerSearch();
   }
 }

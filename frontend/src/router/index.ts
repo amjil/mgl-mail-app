@@ -1,4 +1,5 @@
 import { createRouter, createWebHashHistory } from 'vue-router';
+import { dismissOwnedIme } from '@/ime';
 import { useAuthStore } from '@/stores/auth';
 import LoginView from '@/views/LoginView.vue';
 import MailWorkspaceView from '@/views/MailWorkspaceView.vue';
@@ -29,4 +30,8 @@ router.beforeEach(async (to) => {
     return { name: 'mail', replace: true };
   }
   return true;
+});
+
+router.afterEach(() => {
+  dismissOwnedIme();
 });
