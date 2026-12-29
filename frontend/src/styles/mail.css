@@ -856,3 +856,14 @@
     pointer-events: auto;
   }
 }
+
+/* Desktop expanded reader: hide message list so reader spans list + reader columns */
+.mail-workspace.is-reader-expanded.has-open-mail .mail-list-pane {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  .reader-expand-btn {
+    display: none;
+  }
+}

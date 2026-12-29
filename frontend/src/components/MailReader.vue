@@ -8,9 +8,19 @@ import { useUiStore } from '@/stores/ui';
 import { buildSandboxSrcDoc, sanitizeMailHtml } from '@/utils/mailHtml';
 import { containsMongolian } from '@/utils/search';
 
+const props = withDefaults(
+  defineProps<{
+    expanded?: boolean;
+  }>(),
+  {
+    expanded: false,
+  },
+);
+
 const emit = defineEmits<{
   back: [];
   composeAction: [mode: 'reply' | 'replyAll' | 'forward'];
+  toggleExpand: [];
 }>();
 
 const mail = useMailStore();
@@ -105,8 +115,18 @@ function onDocPointerDown(e: PointerEvent): void {
 }
 
 function onKeyDown(e: KeyboardEvent): void {
-  if (e.key === 'Escape' && moveMenuOpen.value) {
+  if (e.key !== 'Escape') return;
+  if (moveMenuOpen.value) {
     moveMenuOpen.value = false;
+    return;
+  }
+  if (
+    props.expanded &&
+    !expungeConfirmOpen.value &&
+    !dangerousDownloadTarget.value &&
+    !document.querySelector('.compose-modal, .confirm-dialog')
+  ) {
+    emit('toggleExpand');
   }
 }
 
@@ -297,6 +317,17 @@ async function confirmExpunge(): Promise<void> {
         </button>
 
         <div class="reader-bar-spacer" />
+
+        <button
+          type="button"
+          class="btn reader-expand-btn"
+          :class="{ 'is-active': props.expanded }"
+          :title="props.expanded ? t('restoreReader') : t('expandReader')"
+          @click="emit('toggleExpand')"
+        >
+          <span class="reader-glyph" aria-hidden="true">{{ props.expanded ? '⤡' : '⤢' }}</span>
+          <span>{{ props.expanded ? t('restoreReader') : t('expandReader') }}</span>
+        </button>
 
         <button
           type="button"

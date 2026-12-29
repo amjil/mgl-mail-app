@@ -26,6 +26,7 @@ const selectMode = ref(false);
 const batchMoveOpen = ref(false);
 const batchExpungeOpen = ref(false);
 const foldersDrawerOpen = ref(false);
+const readerExpanded = ref(false);
 const searchInputRef = ref<HTMLInputElement | null>(null);
 let searchImeHandle: { destroy: () => void } | null = null;
 
@@ -124,6 +125,13 @@ function onSearchKeyDown(e: KeyboardEvent): void {
 }
 
 watch(
+  () => mail.selectedMessageKey,
+  (key) => {
+    if (!key) readerExpanded.value = false;
+  },
+);
+
+watch(
   () => mail.searchQuery,
   (val) => {
     if (!val.trim() && mail.serverSearchActive) {
@@ -178,6 +186,7 @@ onBeforeUnmount(() => {
     class="mail-workspace"
     :class="{
       'has-open-mail': Boolean(mail.selectedMessage),
+      'is-reader-expanded': readerExpanded,
       'is-folders-open': foldersDrawerOpen,
     }"
   >
@@ -444,8 +453,10 @@ onBeforeUnmount(() => {
 
       <MailReader
         class="mail-reader-pane"
+        :expanded="readerExpanded"
         @back="mail.closeMessage()"
         @compose-action="handleComposeAction"
+        @toggle-expand="readerExpanded = !readerExpanded"
       />
     </template>
 

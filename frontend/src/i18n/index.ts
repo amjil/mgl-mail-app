@@ -174,6 +174,8 @@ const MN = {
   clearSearch: 'ᠴᠡᠪᠡᠷᠯᠡᠬᠦ',
   selectAll: 'ᠪᠦᠭᠦᠳᠡ ᠰᠣᠩᠭᠣᠬᠤ',
   folders: 'ᠬᠠᠪᠲᠠᠰᠤ',
+  expandReader: 'ᠲᠣᠮᠣᠷᠠᠭᠤᠯᠬᠤ',
+  restoreReader: 'ᠪᠠᠭᠠᠰᠬᠠᠬᠤ',
 } as const;
 
 const EN: Record<keyof typeof MN, string> = {
@@ -346,6 +348,8 @@ const EN: Record<keyof typeof MN, string> = {
   clearSearch: 'Clear',
   selectAll: 'Select all',
   folders: 'Folders',
+  expandReader: 'Expand',
+  restoreReader: 'Restore',
 };
 
 export type MessageKey = keyof typeof MN;
