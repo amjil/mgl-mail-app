@@ -121,3 +121,26 @@ func TestFilterUIDsAtLeast(t *testing.T) {
 		t.Fatalf("unexpected filtered uids: %v", got)
 	}
 }
+
+func TestMatchesSearchHeader_AndIMAPCommandError(t *testing.T) {
+	hdr := MessageHeader{
+		Subject: "This is a Test · ᠮᠣᠩᠭᠣᠯ\u180B",
+		From:    []AddressInfo{{Name: "Amjil Buhkee", Address: "sender@amjil.net"}},
+		Flags:   []string{`\Flagged`},
+	}
+
+	if !matchesSearchHeader(hdr, "test buhkee", true, true) {
+		t.Fatal("expected multi-token unread+starred header to match")
+	}
+	if !matchesSearchHeader(hdr, "ᠮᠣᠩᠭᠣᠯ", false, false) {
+		t.Fatal("expected traditional Mongolian FVS folding to match")
+	}
+	if matchesSearchHeader(hdr, "nonexistent", false, false) {
+		t.Fatal("unexpected match for nonexistent keyword")
+	}
+
+	badErr := &goimap.Error{Type: goimap.StatusResponseTypeBad, Text: "Missing or invalid or unimplemented argument to UID SEARCH"}
+	if !isIMAPCommandError(badErr) {
+		t.Fatal("expected *goimap.Error to be detected as IMAP command error")
+	}
+}

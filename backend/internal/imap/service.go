@@ -25,6 +25,7 @@ const (
 	DefaultFlagWindowSize   = 200
 	DefaultListPageSize     = 50
 	MaxListPageSize         = 100
+	SearchFallbackScanLimit = 300
 	AttachmentStreamTimeout = 120 * time.Second
 )
 
@@ -80,6 +81,7 @@ type SearchMessagesResult struct {
 	UIDValidity  uint32          `json:"uid_validity"`
 	Query        string          `json:"query"`
 	TotalMatched int             `json:"total_matched"`
+	Fallback     bool            `json:"fallback,omitempty"`
 	Messages     []MessageHeader `json:"messages"`
 }
 
@@ -368,14 +370,14 @@ func (s *Service) SyncFolder(
 		}
 		res.LastUID = maxUID
 
-		// Align remote deletions: query surviving UIDs only in the client cache window [minCachedUID, *], instead of the whole mailbox.
+		// Align remote deletions: query surviving UIDs only in the client cache window [minCachedUID, *].
 		if minCachedUID > 0 {
 			var recRange goimap.UIDSet
 			recRange.AddRange(goimap.UID(minCachedUID), 0)
-			if sd, rErr := c.UIDSearch(&goimap.SearchCriteria{UID: []goimap.UIDSet{recRange}}, nil).Wait(); rErr == nil {
+			if existingUIDs, rErr := listRangeUIDs(c, recRange, minCachedUID); rErr == nil {
 				res.Reconciled = true
 				res.ReconcileFromUID = minCachedUID
-				res.ExistingUIDs = filterUIDsAtLeast(sd.AllUIDs(), minCachedUID)
+				res.ExistingUIDs = existingUIDs
 			}
 		}
 
@@ -512,11 +514,10 @@ func (s *Service) ListMessages(ctx context.Context, userID, accountID uuid.UUID,
 			var searchRange goimap.UIDSet
 			if beforeUID > 1 {
 				searchRange.AddRange(1, goimap.UID(beforeUID-1))
-				sd, sErr := c.UIDSearch(&goimap.SearchCriteria{UID: []goimap.UIDSet{searchRange}}, nil).Wait()
+				allUIDs, sErr := listRangeUIDsBefore(c, searchRange, beforeUID)
 				if sErr != nil {
-					return fmt.Errorf("imap uid search: %w", sErr)
+					return fmt.Errorf("imap list older uids: %w", sErr)
 				}
-				allUIDs := sd.AllUIDs()
 				sort.Slice(allUIDs, func(i, j int) bool { return allUIDs[i] < allUIDs[j] })
 				if len(allUIDs) > limit {
 					res.HasMore = true
@@ -1032,34 +1033,46 @@ func (s *Service) SearchMessages(
 			return nil
 		}
 
-		criteria := &goimap.SearchCriteria{}
-		if unreadOnly {
-			criteria.NotFlag = append(criteria.NotFlag, goimap.FlagSeen)
-		}
-		if starredOnly {
-			criteria.Flag = append(criteria.Flag, goimap.FlagFlagged)
-		}
-		if query != "" {
-			criteria.Text = []string{query}
+		headerOpts := &goimap.FetchOptions{
+			UID:           true,
+			Flags:         true,
+			Envelope:      true,
+			RFC822Size:    true,
+			InternalDate:  true,
+			BodyStructure: &goimap.FetchItemBodyStructure{Extended: true},
 		}
 
-		sd, err := c.UIDSearch(criteria, nil).Wait()
-		if err != nil && query != "" {
-			// Some servers reject TEXT search with non-ASCII; fall back to Subject header matching.
-			fallback := &goimap.SearchCriteria{
-				Flag:    criteria.Flag,
-				NotFlag: criteria.NotFlag,
-				Header: []goimap.SearchCriteriaHeaderField{
-					{Key: "Subject", Value: query},
-				},
+		allUIDs, sErr := runIMAPSearch(c, query, unreadOnly, starredOnly)
+		if sErr != nil {
+			if !isIMAPCommandError(sErr) {
+				return fmt.Errorf("imap uid search: %w", sErr)
 			}
-			sd, err = c.UIDSearch(fallback, nil).Wait()
-		}
-		if err != nil {
-			return fmt.Errorf("imap uid search: %w", err)
+			// 邮局未实现 UID SEARCH 参数（如新浪 IMAP 返回 BAD）：降级扫描最近窗口邮件头并在服务端过滤
+			startSeq, endSeq := seqTailWindow(sel.NumMessages, SearchFallbackScanLimit)
+			var seqSet goimap.SeqSet
+			seqSet.AddRange(startSeq, endSeq)
+			scanned, fErr := c.Fetch(seqSet, headerOpts).Collect()
+			if fErr != nil {
+				return fmt.Errorf("imap fallback search fetch: %w", fErr)
+			}
+			matched := make([]MessageHeader, 0)
+			for _, m := range scanned {
+				hdr := bufferToHeader(m, folder, sel.UIDValidity)
+				if matchesSearchHeader(hdr, query, unreadOnly, starredOnly) {
+					matched = append(matched, hdr)
+				}
+			}
+			sortHeadersDesc(matched)
+			res.Fallback = true
+			res.TotalMatched = len(matched)
+			if len(matched) > limit {
+				matched = matched[:limit]
+			}
+			res.Messages = matched
+			out = res
+			return nil
 		}
 
-		allUIDs := sd.AllUIDs()
 		res.TotalMatched = len(allUIDs)
 		if len(allUIDs) == 0 {
 			out = res
@@ -1071,14 +1084,6 @@ func (s *Service) SearchMessages(
 			allUIDs = allUIDs[len(allUIDs)-limit:]
 		}
 
-		headerOpts := &goimap.FetchOptions{
-			UID:           true,
-			Flags:         true,
-			Envelope:      true,
-			RFC822Size:    true,
-			InternalDate:  true,
-			BodyStructure: &goimap.FetchItemBodyStructure{Extended: true},
-		}
 		msgs, err := c.Fetch(goimap.UIDSetNum(allUIDs...), headerOpts).Collect()
 		if err != nil {
 			return fmt.Errorf("imap fetch search results: %w", err)
@@ -1105,4 +1110,164 @@ func filterUIDsAtLeast(uids []goimap.UID, minUID uint32) []uint32 {
 		}
 	}
 	return out
+}
+
+func runIMAPSearch(c *imapclient.Client, query string, unreadOnly, starredOnly bool) ([]goimap.UID, error) {
+	base := func() *goimap.SearchCriteria {
+		cr := &goimap.SearchCriteria{}
+		if unreadOnly {
+			cr.NotFlag = append(cr.NotFlag, goimap.FlagSeen)
+		}
+		if starredOnly {
+			cr.Flag = append(cr.Flag, goimap.FlagFlagged)
+		}
+		return cr
+	}
+
+	if query == "" {
+		sd, err := c.UIDSearch(base(), nil).Wait()
+		if err != nil {
+			return nil, err
+		}
+		return sd.AllUIDs(), nil
+	}
+
+	attempts := []*goimap.SearchCriteria{
+		func() *goimap.SearchCriteria {
+			cr := base()
+			cr.Text = []string{query}
+			return cr
+		}(),
+		func() *goimap.SearchCriteria {
+			cr := base()
+			cr.Header = []goimap.SearchCriteriaHeaderField{{Key: "Subject", Value: query}}
+			return cr
+		}(),
+		func() *goimap.SearchCriteria {
+			cr := base()
+			cr.Body = []string{query}
+			return cr
+		}(),
+	}
+
+	var lastErr error
+	for _, cr := range attempts {
+		sd, err := c.UIDSearch(cr, nil).Wait()
+		if err == nil {
+			return sd.AllUIDs(), nil
+		}
+		lastErr = err
+		if !isIMAPCommandError(err) {
+			return nil, err
+		}
+	}
+	return nil, lastErr
+}
+
+func listRangeUIDs(c *imapclient.Client, uidRange goimap.UIDSet, minUID uint32) ([]uint32, error) {
+	if sd, err := c.UIDSearch(&goimap.SearchCriteria{UID: []goimap.UIDSet{uidRange}}, nil).Wait(); err == nil {
+		return filterUIDsAtLeast(sd.AllUIDs(), minUID), nil
+	} else if !isIMAPCommandError(err) {
+		return nil, err
+	}
+	msgs, err := c.Fetch(uidRange, &goimap.FetchOptions{UID: true}).Collect()
+	if err != nil {
+		return nil, err
+	}
+	out := make([]uint32, 0, len(msgs))
+	for _, m := range msgs {
+		if u := uint32(m.UID); u >= minUID {
+			out = append(out, u)
+		}
+	}
+	return out, nil
+}
+
+func listRangeUIDsBefore(c *imapclient.Client, uidRange goimap.UIDSet, beforeUID uint32) ([]goimap.UID, error) {
+	if sd, err := c.UIDSearch(&goimap.SearchCriteria{UID: []goimap.UIDSet{uidRange}}, nil).Wait(); err == nil {
+		raw := sd.AllUIDs()
+		out := make([]goimap.UID, 0, len(raw))
+		for _, u := range raw {
+			if uint32(u) < beforeUID {
+				out = append(out, u)
+			}
+		}
+		return out, nil
+	} else if !isIMAPCommandError(err) {
+		return nil, err
+	}
+	msgs, err := c.Fetch(uidRange, &goimap.FetchOptions{UID: true}).Collect()
+	if err != nil {
+		return nil, err
+	}
+	out := make([]goimap.UID, 0, len(msgs))
+	for _, m := range msgs {
+		if uint32(m.UID) > 0 && uint32(m.UID) < beforeUID {
+			out = append(out, m.UID)
+		}
+	}
+	return out, nil
+}
+
+func isIMAPCommandError(err error) bool {
+	var imapErr *goimap.Error
+	return errors.As(err, &imapErr)
+}
+
+func hasIMAPFlag(flags []string, target string) bool {
+	for _, f := range flags {
+		if strings.EqualFold(f, target) {
+			return true
+		}
+	}
+	return false
+}
+
+func foldSearchText(raw string) string {
+	var b strings.Builder
+	b.Grow(len(raw))
+	for _, r := range raw {
+		switch r {
+		case '\u180B', '\u180C', '\u180D', '\u180E', '\u200B', '\u200C', '\u200D', '\uFEFF':
+			continue
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return strings.ToLower(strings.TrimSpace(b.String()))
+}
+
+func matchesSearchHeader(h MessageHeader, query string, unreadOnly, starredOnly bool) bool {
+	if unreadOnly && hasIMAPFlag(h.Flags, `\Seen`) {
+		return false
+	}
+	if starredOnly && !hasIMAPFlag(h.Flags, `\Flagged`) {
+		return false
+	}
+	foldedQuery := foldSearchText(query)
+	if foldedQuery == "" {
+		return true
+	}
+	tokens := strings.Fields(foldedQuery)
+	if len(tokens) == 0 {
+		return true
+	}
+
+	var hay strings.Builder
+	hay.WriteString(h.Subject)
+	for _, list := range [][]AddressInfo{h.From, h.To, h.CC} {
+		for _, a := range list {
+			hay.WriteByte(' ')
+			hay.WriteString(a.Name)
+			hay.WriteByte(' ')
+			hay.WriteString(a.Address)
+		}
+	}
+	combined := foldSearchText(hay.String())
+	for _, tok := range tokens {
+		if !strings.Contains(combined, tok) {
+			return false
+		}
+	}
+	return true
 }

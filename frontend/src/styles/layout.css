@@ -665,6 +665,9 @@ html[lang="en"] .settings-label {
   color: var(--app-text);
   box-shadow: var(--app-shadow);
   font-size: 14px;
+  line-height: 1.5;
+  max-inline-size: min(65vh, 22rem);
+  overflow-wrap: anywhere;
 }
 
 .app-toast--error {
