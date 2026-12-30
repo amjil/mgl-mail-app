@@ -1,4 +1,24 @@
 declare module 'mgl-common-ui' {
+  export interface MnPullRefreshLabels {
+    pull?: string;
+    release?: string;
+    refreshing?: string;
+  }
+  export interface MnPullRefreshOptions {
+    onRefresh: () => Promise<void> | void;
+    onError?: (err: unknown) => void;
+    content?: HTMLElement | null;
+    enabled?: boolean | (() => boolean);
+    threshold?: number;
+    maxPull?: number;
+    holdDistance?: number;
+    labels?: MnPullRefreshLabels;
+  }
+  export interface MnPullRefreshApi {
+    setEnabled(enabled: boolean): void;
+    destroy(): void;
+  }
+
   export function install(options?: {
     selector?: string;
     wheel?: boolean;
@@ -12,6 +32,10 @@ declare module 'mgl-common-ui' {
     select: HTMLSelectElement,
     options?: { portal?: boolean },
   ): { sync(): void; open(): void; close(): void; destroy(): void };
+  export function attachPullRightRefresh(
+    surface: HTMLElement,
+    options: MnPullRefreshOptions,
+  ): MnPullRefreshApi;
 }
 
 declare module 'mgl-common-ui/style.css';

@@ -176,6 +176,9 @@ const MN = {
   folders: 'ᠬᠠᠪᠲᠠᠰᠤ',
   expandReader: 'ᠲᠣᠮᠣᠷᠠᠭᠤᠯᠬᠤ',
   restoreReader: 'ᠪᠠᠭᠠᠰᠬᠠᠬᠤ',
+  ptrPull: 'ᠲᠠᠲᠠᠵᠤ ᠰᠢᠨᠡᠴᠢᠯᠡᠬᠦ',
+  ptrRelease: 'ᠲᠠᠯᠪᠢᠵᠤ ᠰᠢᠨᠡᠴᠢᠯᠡᠬᠦ',
+  ptrRefreshing: 'ᠰᠢᠨᠡᠴᠢᠯᠡᠵᠦ ᠪᠠᠶᠢᠨ᠎ᠠ…',
 } as const;
 
 const EN: Record<keyof typeof MN, string> = {
@@ -350,6 +353,9 @@ const EN: Record<keyof typeof MN, string> = {
   folders: 'Folders',
   expandReader: 'Expand',
   restoreReader: 'Restore',
+  ptrPull: 'Pull right to refresh',
+  ptrRelease: 'Release to refresh',
+  ptrRefreshing: 'Refreshing…',
 };
 
 export type MessageKey = keyof typeof MN;

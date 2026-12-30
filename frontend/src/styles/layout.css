@@ -438,6 +438,18 @@
   box-sizing: border-box;
 }
 
+.mail-view__body--ptr {
+  padding: 0;
+}
+
+.mail-view__body-inner {
+  height: 100%;
+  width: max-content;
+  min-width: 100%;
+  padding: 1.4rem 1.6rem;
+  box-sizing: border-box;
+}
+
 /* ---------- Login Page (100% Vertical-LR) ---------- */
 .auth-page {
   height: 100%;

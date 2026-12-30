@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { attachPullRightRefresh, type MnPullRefreshApi } from 'mgl-common-ui';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import type { FolderInfo } from '@/api/mail';
@@ -28,7 +29,22 @@ const batchExpungeOpen = ref(false);
 const foldersDrawerOpen = ref(false);
 const readerExpanded = ref(false);
 const searchInputRef = ref<HTMLInputElement | null>(null);
+const listScrollRef = ref<HTMLElement | null>(null);
+const listContentRef = ref<HTMLElement | null>(null);
 let searchImeHandle: { destroy: () => void } | null = null;
+let ptrHandle: MnPullRefreshApi | null = null;
+
+async function handlePullRefresh(): Promise<void> {
+  if (!navigator.onLine) {
+    ui.pushToast(t('offlineCachedOnly'));
+    return;
+  }
+  if (mail.serverSearchActive) {
+    await mail.runServerSearch();
+    return;
+  }
+  await mail.syncActiveFolder({ silent: false });
+}
 
 const ROLE_LABELS: Record<FolderInfo['role'], MessageKey | null> = {
   inbox: 'folderInbox',
@@ -161,6 +177,31 @@ watch(searchInputRef, async (el) => {
   }
 });
 
+watch(
+  [listScrollRef, listContentRef, () => ui.locale] as const,
+  ([scrollEl, contentEl]) => {
+    ptrHandle?.destroy();
+    ptrHandle = null;
+    if (!scrollEl || !contentEl) return;
+    ptrHandle = attachPullRightRefresh(scrollEl, {
+      content: contentEl,
+      enabled: () =>
+        Boolean(accountsStore.activeAccount) &&
+        !mail.syncing &&
+        !mail.serverSearchLoading &&
+        !foldersDrawerOpen.value &&
+        !ui.drawerOpen,
+      labels: {
+        pull: t('ptrPull'),
+        release: t('ptrRelease'),
+        refreshing: t('ptrRefreshing'),
+      },
+      onRefresh: handlePullRefresh,
+    });
+  },
+  { flush: 'post' },
+);
+
 onMounted(async () => {
   if (!accountsStore.loaded) {
     try {
@@ -178,6 +219,8 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   mail.stopAutoSync();
+  ptrHandle?.destroy();
+  ptrHandle = null;
   searchImeHandle?.destroy();
   searchImeHandle = null;
 });
@@ -391,64 +434,67 @@ onBeforeUnmount(() => {
         </div>
 
         <!-- Vertical message cards -->
-        <div class="mail-list-scroll mn-surface">
-          <div v-if="mail.serverSearchActive" class="mail-search-tag">
-            {{ t('serverSearchActive') }} ({{ mail.serverSearchTotal }})
-          </div>
+        <div ref="listScrollRef" class="mail-list-scroll mn-surface">
+          <div ref="listContentRef" class="mail-list-inner">
+            <div v-if="mail.serverSearchActive" class="mail-search-tag">
+              {{ t('serverSearchActive') }} ({{ mail.serverSearchTotal }})
+            </div>
 
-          <div v-if="!mail.filteredMessages.length" class="mail-list-empty">
-            {{ mail.syncing || mail.serverSearchLoading ? t('syncing') : t('noMessages') }}
-          </div>
+            <div v-if="!mail.filteredMessages.length" class="mail-list-empty">
+              {{ mail.syncing || mail.serverSearchLoading ? t('syncing') : t('noMessages') }}
+            </div>
 
-          <div v-else class="mail-cards">
-            <article
-              v-for="m in mail.filteredMessages"
-              :key="m.id"
-              class="mail-card"
-              :class="{
-                'is-unread': isMessageUnread(m.flags),
-                'is-selected': m.id === mail.selectedMessageKey || mail.selectedUids.includes(m.uid),
-              }"
-              @click="selectMode ? mail.toggleUidSelected(m.uid) : mail.openMessage(m)"
-            >
-              <div class="mail-card__head">
-                <input
-                  v-if="selectMode"
-                  type="checkbox"
-                  class="mail-card__chk"
-                  :checked="mail.selectedUids.includes(m.uid)"
-                  @click.stop="mail.toggleUidSelected(m.uid)"
-                />
-                <span v-else-if="isMessageUnread(m.flags)" class="mail-card__dot" aria-hidden="true" />
-                <span class="mail-card__from">{{ m.from || m.fromEmail }}</span>
-                <span class="mail-card__date">{{ shortTime(m.date) }}</span>
-              </div>
+            <div v-else class="mail-cards">
+              <article
+                v-for="m in mail.filteredMessages"
+                :key="m.id"
+                class="mail-card"
+                :class="{
+                  'is-unread': isMessageUnread(m.flags),
+                  'is-selected': m.id === mail.selectedMessageKey || mail.selectedUids.includes(m.uid),
+                }"
+                @click="selectMode ? mail.toggleUidSelected(m.uid) : mail.openMessage(m)"
+              >
+                <div class="mail-card__head">
+                  <input
+                    v-if="selectMode"
+                    type="checkbox"
+                    class="mail-card__chk"
+                    :checked="mail.selectedUids.includes(m.uid)"
+                    @click.stop="mail.toggleUidSelected(m.uid)"
+                  />
+                  <span v-else-if="isMessageUnread(m.flags)" class="mail-card__dot" aria-hidden="true" />
+                  <span class="mail-card__from">{{ m.from || m.fromEmail }}</span>
+                  <span class="mail-card__date">{{ shortTime(m.date) }}</span>
+                </div>
 
-              <div class="mail-card__subject">{{ m.subject || t('noSubject') }}</div>
-              <div v-if="m.snippet" class="mail-card__snippet">{{ m.snippet }}</div>
+                <div class="mail-card__subject">{{ m.subject || t('noSubject') }}</div>
+                <div v-if="m.snippet" class="mail-card__snippet">{{ m.snippet }}</div>
 
-              <div class="mail-card__foot">
-                <button
-                  type="button"
-                  class="mail-card__star"
-                  :class="{ 'is-on': isMessageStarred(m.flags) }"
-                  @click.stop="mail.runBatchAction(isMessageStarred(m.flags) ? 'unstar' : 'star', [m.uid])"
-                >
-                  {{ isMessageStarred(m.flags) ? '★' : '☆' }}
-                </button>
-                <span v-if="m.hasAttachments" class="mail-card__att" aria-hidden="true">📎</span>
-              </div>
-            </article>
+                <div class="mail-card__foot">
+                  <button
+                    type="button"
+                    class="mail-card__star"
+                    :class="{ 'is-on': isMessageStarred(m.flags) }"
+                    data-mn-ptr-ignore
+                    @click.stop="mail.runBatchAction(isMessageStarred(m.flags) ? 'unstar' : 'star', [m.uid])"
+                  >
+                    {{ isMessageStarred(m.flags) ? '★' : '☆' }}
+                  </button>
+                  <span v-if="m.hasAttachments" class="mail-card__att" aria-hidden="true">📎</span>
+                </div>
+              </article>
 
-            <button
-              v-if="mail.hasMore && !mail.searchQuery && !mail.serverSearchActive && mail.filterMode === 'all'"
-              type="button"
-              class="btn mail-load-more"
-              :disabled="mail.loadingMore"
-              @click="mail.loadOlderMessages()"
-            >
-              {{ mail.loadingMore ? t('loading') : t('loadMore') }}
-            </button>
+              <button
+                v-if="mail.hasMore && !mail.searchQuery && !mail.serverSearchActive && mail.filterMode === 'all'"
+                type="button"
+                class="btn mail-load-more"
+                :disabled="mail.loadingMore"
+                @click="mail.loadOlderMessages()"
+              >
+                {{ mail.loadingMore ? t('loading') : t('loadMore') }}
+              </button>
+            </div>
           </div>
         </div>
       </section>

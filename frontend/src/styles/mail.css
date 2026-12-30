@@ -158,8 +158,38 @@
   font-family: var(--app-font-mongol);
   overflow-x: auto;
   overflow-y: hidden;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+.mail-list-inner {
+  display: flex;
+  flex-direction: column; /* left -> right in vertical-lr */
+  align-items: stretch;
+  gap: 0.6rem;
+  height: 100%;
+  width: max-content;
+  min-width: 100%;
   padding: 0.85rem;
   box-sizing: border-box;
+}
+
+.mn-ptr-host[data-mn-ptr-active="1"] {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.mn-ptr-label {
+  font-size: 14px;
+  font-weight: 400;
+}
+
+html[lang="en"] .mn-ptr-label {
+  font-family: var(--app-font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  text-orientation: sideways;
+  letter-spacing: 0;
 }
 
 .mail-list-empty {

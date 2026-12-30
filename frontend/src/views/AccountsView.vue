@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { attachPullRightRefresh, type MnPullRefreshApi } from 'mgl-common-ui';
 import { useRoute, useRouter } from 'vue-router';
 import type { MailAccount, ProbeResult } from '@/api/accounts';
 import AccountFormModal from '@/components/AccountFormModal.vue';
@@ -21,6 +22,38 @@ const deletingAccount = ref<MailAccount | null>(null);
 const deleteBusy = ref(false);
 const busyId = ref('');
 const probeMap = ref<Record<string, ProbeResult>>({});
+const bodyScrollRef = ref<HTMLElement | null>(null);
+const bodyContentRef = ref<HTMLElement | null>(null);
+let ptrHandle: MnPullRefreshApi | null = null;
+
+watch(
+  [bodyScrollRef, bodyContentRef, () => ui.locale] as const,
+  ([scrollEl, contentEl]) => {
+    ptrHandle?.destroy();
+    ptrHandle = null;
+    if (!scrollEl || !contentEl) return;
+    ptrHandle = attachPullRightRefresh(scrollEl, {
+      content: contentEl,
+      enabled: () =>
+        !accountsStore.loading &&
+        !formOpen.value &&
+        !deletingAccount.value &&
+        !ui.drawerOpen,
+      labels: {
+        pull: t('ptrPull'),
+        release: t('ptrRelease'),
+        refreshing: t('ptrRefreshing'),
+      },
+      onRefresh: handleRefresh,
+    });
+  },
+  { flush: 'post' },
+);
+
+onBeforeUnmount(() => {
+  ptrHandle?.destroy();
+  ptrHandle = null;
+});
 
 function openAddModal(): void {
   editingAccount.value = null;
@@ -136,88 +169,90 @@ onMounted(async () => {
       </button>
     </header>
 
-    <div class="mail-view__body mn-surface">
-      <div v-if="!accountsStore.accounts.length && !accountsStore.loading" class="empty-card">
-        <p>{{ t('noAccountsYet') }}</p>
-        <button type="button" class="btn btn--primary" @click="openAddModal">
-          ＋ {{ t('addAccount') }}
-        </button>
-      </div>
+    <div ref="bodyScrollRef" class="mail-view__body mail-view__body--ptr mn-surface">
+      <div ref="bodyContentRef" class="mail-view__body-inner">
+        <div v-if="!accountsStore.accounts.length && !accountsStore.loading" class="empty-card">
+          <p>{{ t('noAccountsYet') }}</p>
+          <button type="button" class="btn btn--primary" @click="openAddModal">
+            ＋ {{ t('addAccount') }}
+          </button>
+        </div>
 
-      <div v-else class="account-list">
-        <article
-          v-for="acc in accountsStore.accounts"
-          :key="acc.id"
-          class="account-card"
-          :class="{
-            'is-active': acc.id === accountsStore.activeAccount?.id,
-            'is-error': acc.status === 'auth_error',
-            'is-disabled': acc.status === 'disabled',
-          }"
-        >
-          <div class="account-card__top">
-            <span class="account-status" :data-status="acc.status">
-              <span class="account-status__dot" />
-              <span>{{ statusLabel(acc.status) }}</span>
-            </span>
-            <span class="account-provider-pill">{{ acc.provider }}</span>
-          </div>
+        <div v-else class="account-list">
+          <article
+            v-for="acc in accountsStore.accounts"
+            :key="acc.id"
+            class="account-card"
+            :class="{
+              'is-active': acc.id === accountsStore.activeAccount?.id,
+              'is-error': acc.status === 'auth_error',
+              'is-disabled': acc.status === 'disabled',
+            }"
+          >
+            <div class="account-card__top">
+              <span class="account-status" :data-status="acc.status">
+                <span class="account-status__dot" />
+                <span>{{ statusLabel(acc.status) }}</span>
+              </span>
+              <span class="account-provider-pill">{{ acc.provider }}</span>
+            </div>
 
-          <h2 class="account-card__name">{{ acc.account_name }}</h2>
-          <p class="account-card__email">{{ acc.email_address }}</p>
-          <p v-if="acc.imap_host" class="account-card__meta">
-            IMAP {{ acc.imap_host }}:{{ acc.imap_port }} · SMTP {{ acc.smtp_host }}:{{ acc.smtp_port }}
-          </p>
+            <h2 class="account-card__name">{{ acc.account_name }}</h2>
+            <p class="account-card__email">{{ acc.email_address }}</p>
+            <p v-if="acc.imap_host" class="account-card__meta">
+              IMAP {{ acc.imap_host }}:{{ acc.imap_port }} · SMTP {{ acc.smtp_host }}:{{ acc.smtp_port }}
+            </p>
 
-          <p v-if="acc.last_error" class="account-card__err">{{ acc.last_error }}</p>
+            <p v-if="acc.last_error" class="account-card__err">{{ acc.last_error }}</p>
 
-          <div v-if="probeMap[acc.id]" class="probe-box probe-box--inline">
-            <span class="probe-line" :class="probeMap[acc.id].imap_ok ? 'is-ok' : 'is-err'">
-              IMAP {{ probeMap[acc.id].imap_ok ? '✓' : '✕' }}
-            </span>
-            <span class="probe-line" :class="probeMap[acc.id].smtp_ok ? 'is-ok' : 'is-err'">
-              SMTP {{ probeMap[acc.id].smtp_ok ? '✓' : '✕' }}
-            </span>
-            <span class="probe-ms">{{ probeMap[acc.id].duration_ms }}ms</span>
-          </div>
+            <div v-if="probeMap[acc.id]" class="probe-box probe-box--inline">
+              <span class="probe-line" :class="probeMap[acc.id].imap_ok ? 'is-ok' : 'is-err'">
+                IMAP {{ probeMap[acc.id].imap_ok ? '✓' : '✕' }}
+              </span>
+              <span class="probe-line" :class="probeMap[acc.id].smtp_ok ? 'is-ok' : 'is-err'">
+                SMTP {{ probeMap[acc.id].smtp_ok ? '✓' : '✕' }}
+              </span>
+              <span class="probe-ms">{{ probeMap[acc.id].duration_ms }}ms</span>
+            </div>
 
-          <div class="account-card__actions">
-            <button type="button" class="btn btn--primary" @click="openMailbox(acc)">
-              {{ t('openMailbox') }}
-            </button>
-            <button
-              type="button"
-              class="btn"
-              :disabled="busyId === acc.id"
-              @click="handleTest(acc, false)"
-            >
-              {{ busyId === acc.id ? t('testing') : t('testConnection') }}
-            </button>
-            <button
-              type="button"
-              class="btn"
-              :disabled="busyId === acc.id"
-              @click="handleTest(acc, true)"
-            >
-              {{ t('reconnect') }}
-            </button>
-            <button
-              v-if="acc.auth_type === 'oauth2' && acc.status === 'auth_error'"
-              type="button"
-              class="btn"
-              :disabled="busyId === acc.id"
-              @click="handleReauthorizeOAuth(acc)"
-            >
-              {{ t('oauthReauthBtn') }}
-            </button>
-            <button type="button" class="btn" @click="openEditModal(acc)">
-              {{ t('editAccount') }}
-            </button>
-            <button type="button" class="btn btn--danger" @click="deletingAccount = acc">
-              {{ t('deleteAccount') }}
-            </button>
-          </div>
-        </article>
+            <div class="account-card__actions">
+              <button type="button" class="btn btn--primary" @click="openMailbox(acc)">
+                {{ t('openMailbox') }}
+              </button>
+              <button
+                type="button"
+                class="btn"
+                :disabled="busyId === acc.id"
+                @click="handleTest(acc, false)"
+              >
+                {{ busyId === acc.id ? t('testing') : t('testConnection') }}
+              </button>
+              <button
+                type="button"
+                class="btn"
+                :disabled="busyId === acc.id"
+                @click="handleTest(acc, true)"
+              >
+                {{ t('reconnect') }}
+              </button>
+              <button
+                v-if="acc.auth_type === 'oauth2' && acc.status === 'auth_error'"
+                type="button"
+                class="btn"
+                :disabled="busyId === acc.id"
+                @click="handleReauthorizeOAuth(acc)"
+              >
+                {{ t('oauthReauthBtn') }}
+              </button>
+              <button type="button" class="btn" @click="openEditModal(acc)">
+                {{ t('editAccount') }}
+              </button>
+              <button type="button" class="btn btn--danger" @click="deletingAccount = acc">
+                {{ t('deleteAccount') }}
+              </button>
+            </div>
+          </article>
+        </div>
       </div>
     </div>
 
