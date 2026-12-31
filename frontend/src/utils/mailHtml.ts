@@ -93,6 +93,13 @@ function hasLightBackground(el: Element): boolean {
   return false;
 }
 
+function darkSurfaceForLightColor(raw: string): string | null {
+  const lum = colorLuminance(raw);
+  if (lum === null || lum < 0.82) return null;
+  // 纯白/近白纸底融入阅读器背景，浅灰卡片/次级按钮降为深蓝灰
+  return lum >= 0.94 ? '#152030' : '#223247';
+}
+
 export function sanitizeMailHtml(
   rawHtml: string,
   opts: {
@@ -162,8 +169,45 @@ export function sanitizeMailHtml(
   });
 
   // Strip inline CSS that could track via background images, escape layout bounds,
-  // or render dark text invisibly against a dark reader surface.
-  tpl.content.querySelectorAll<HTMLElement>('[style], [color]').forEach((el) => {
+  // or render glaring white cards / invisible dark text against a dark reader surface.
+  tpl.content.querySelectorAll<HTMLElement>('[style], [color], [bgcolor]').forEach((el) => {
+    if (dark && el.hasAttribute('bgcolor')) {
+      const mapped = darkSurfaceForLightColor(el.getAttribute('bgcolor') || '');
+      if (mapped) el.setAttribute('bgcolor', mapped);
+    }
+
+    const rawStyle = el.getAttribute('style') || '';
+    let nextDecls: string[] = [];
+    if (rawStyle) {
+      nextDecls = rawStyle
+        .split(';')
+        .map((s) => s.trim())
+        .filter((decl) => {
+          if (!decl) return false;
+          const lower = decl.toLowerCase();
+          if (lower.includes('url(') || lower.includes('expression(') || lower.includes('@import')) {
+            return false;
+          }
+          if (/^position\s*:\s*(?:fixed|absolute|sticky)/i.test(lower)) return false;
+          return true;
+        })
+        .map((decl) => {
+          if (!dark) return decl;
+          const bgMatch = decl.match(/^\s*background(?:-color)?\s*:\s*(.+)$/i);
+          if (!bgMatch || bgMatch[1].toLowerCase().includes('gradient(')) return decl;
+          const tokens = bgMatch[1].replace(/!\s*important\s*$/i, '').match(/rgba?\([^)]*\)|[^\s]+/gi) || [];
+          for (const token of tokens) {
+            if (/^rgba\([^)]*[,/]\s*0(?:\.0*)?\s*\)$/i.test(token)) continue;
+            const mapped = darkSurfaceForLightColor(token);
+            if (mapped) return `background-color: ${mapped}`;
+          }
+          return decl;
+        });
+      if (nextDecls.length) el.setAttribute('style', nextDecls.join('; '));
+      else el.removeAttribute('style');
+    }
+
+    // 在背景重映射后再检查当前是否在浅色背景上，以便同步清理黑字和深蓝链接
     const onLightBg = dark ? hasLightBackground(el) : true;
 
     if (dark && !onLightBg && el.hasAttribute('color')) {
@@ -171,28 +215,16 @@ export function sanitizeMailHtml(
       if (lum !== null && lum < 0.48) el.removeAttribute('color');
     }
 
-    const rawStyle = el.getAttribute('style') || '';
-    if (!rawStyle) return;
-    const safeStyle = rawStyle
-      .split(';')
-      .map((s) => s.trim())
-      .filter((decl) => {
-        if (!decl) return false;
-        const lower = decl.toLowerCase();
-        if (lower.includes('url(') || lower.includes('expression(') || lower.includes('@import')) {
-          return false;
-        }
-        if (/^position\s*:\s*(?:fixed|absolute|sticky)/i.test(lower)) return false;
-        if (dark && !onLightBg && /^color\s*:/i.test(lower)) {
-          const val = decl.slice(decl.indexOf(':') + 1);
-          const lum = colorLuminance(val);
-          if (lum !== null && lum < 0.48) return false;
-        }
-        return true;
-      })
-      .join('; ');
-    if (safeStyle) el.setAttribute('style', safeStyle);
-    else el.removeAttribute('style');
+    if (dark && !onLightBg && nextDecls.length) {
+      const filtered = nextDecls.filter((decl) => {
+        if (!/^color\s*:/i.test(decl)) return true;
+        const val = decl.slice(decl.indexOf(':') + 1);
+        const lum = colorLuminance(val);
+        return lum === null || lum >= 0.48;
+      });
+      if (filtered.length) el.setAttribute('style', filtered.join('; '));
+      else el.removeAttribute('style');
+    }
   });
 
   const plain = tpl.content.textContent || '';

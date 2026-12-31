@@ -129,3 +129,16 @@ func TestMakeSnippet_StripsMatchingNonContentBlocks(t *testing.T) {
 		t.Fatalf("got %q, want Hello World", got)
 	}
 }
+
+func TestMakeSnippet_StripsDividerRuns(t *testing.T) {
+	cases := []struct{ text, html, want string }{
+		{"-----\nHello\n=====World____\n*** ~~~ e-mail a=b", "", "Hello World e-mail a=b"},
+		{"", "<p>Hello</p><p>------</p><p>World</p>", "Hello World"},
+		{"----------", "", ""},
+	}
+	for _, c := range cases {
+		if got := MakeSnippet(c.text, c.html, 80); got != c.want {
+			t.Errorf("MakeSnippet(%q, %q) = %q, want %q", c.text, c.html, got, c.want)
+		}
+	}
+}

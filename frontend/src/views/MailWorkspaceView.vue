@@ -99,7 +99,9 @@ function pickAccount(id: string): void {
   accountsStore.selectAccount(id);
 }
 
-async function handleBatch(action: 'read' | 'unread' | 'star' | 'trash' | 'expunge'): Promise<void> {
+async function handleBatch(
+  action: 'read' | 'unread' | 'star' | 'unstar' | 'trash' | 'expunge',
+): Promise<void> {
   if (!mail.selectedUids.length) return;
   batchMoveOpen.value = false;
   if (action === 'expunge') {
@@ -405,6 +407,7 @@ onBeforeUnmount(() => {
             <button type="button" class="btn" @click="handleBatch('read')">{{ t('markRead') }}</button>
             <button type="button" class="btn" @click="handleBatch('unread')">{{ t('markUnread') }}</button>
             <button type="button" class="btn" @click="handleBatch('star')">{{ t('star') }}</button>
+            <button type="button" class="btn" @click="handleBatch('unstar')">{{ t('unstar') }}</button>
 
             <div class="batch-move-wrap">
               <button type="button" class="btn" @click="batchMoveOpen = !batchMoveOpen">
